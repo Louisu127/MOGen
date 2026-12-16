@@ -6,10 +6,12 @@ Nécessite ruamel.yaml (installer_dependances.bat), sinon ignorés.
 Lancement : tests.bat test_cli   (ou tests.bat pour tout lancer)
 """
 
-import io
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
 
 try:
     import ruamel.yaml  # noqa: F401
@@ -17,7 +19,7 @@ try:
 except ImportError:
     RUAMEL = False
 
-from mogen.cli import CODE_ERREUR_UTILISATION, CODE_ERREURS_DOCUMENT, CODE_OK, main
+from mogen.cli import CODE_ERREUR_UTILISATION, CODE_ERREURS_DOCUMENT, CODE_OK
 
 #: Archives d'exemple (.mogen, D41). La ligne de commande ne les modifie
 #: jamais (D46) : les originaux servent directement.
@@ -28,11 +30,13 @@ from tests.exemples_mogen import (  # noqa: E402
 
 
 def executer(*arguments):
-    """Lance la ligne de commande et retourne (code, texte affiché)."""
-    sortie = io.StringIO()
-    with redirect_stdout(sortie):
-        code = main([str(a) for a in arguments])
-    return code, sortie.getvalue()
+    """Lance la ligne de commande et retourne (code, texte affiché).
+
+    Pack « exemple » par défaut, quel que soit le ``mogen.toml`` du poste
+    (``exemples_mogen.lancer_cli``).
+    """
+    from tests.exemples_mogen import lancer_cli
+    return lancer_cli(*arguments)
 
 
 class TestSansArgument(unittest.TestCase):
@@ -78,7 +82,7 @@ try:
 except ImportError:
     WORD = False
 
-PACK_EXEMPLE = Path(__file__).resolve().parent.parent / "packs" / "exemple"
+PACK_EXEMPLE = DOSSIER_PACKS_TEST / "exemple"
 
 
 @unittest.skipUnless(RUAMEL, "ruamel.yaml absent : lancez installer_dependances.bat")
@@ -122,7 +126,7 @@ class TestGenerer(unittest.TestCase):
         archive = self.dossier / "exemple.zip"
         code, texte = executer("pack", "exporter", PACK_EXEMPLE, archive)
         self.assertEqual(code, CODE_OK)
-        self.assertIn("2 fichiers", texte)
+        self.assertIn("4 fichiers", texte)  # modèle, structure, police et sa licence
         # Import vers un dossier de packs temporaire (pour ne pas toucher packs/).
         from unittest import mock
         from mogen.config import Configuration

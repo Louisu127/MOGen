@@ -16,13 +16,18 @@ travail/
 # le poste depuis son archive zip ; ne se versionne pas.
 outils/Doc builder/
 
-# Confidentialité : les packs de l'entreprise (modèle Word, structure) restent
-# sur le poste. Seul le pack « exemple » est versionné.
+# Fichiers de secours et doublons de réglages laissés par les mises à jour.
+*.orig
+mogen.toml.nouveau
+
+# Confidentialité : les packs de l'entreprise (modèle Word, structure, logo)
+# restent sur le poste. Seul le pack « exemple » est versionné.
 packs/*
 !packs/exemple/
 
 # Documents Word et PDF : générés, ou modèles propres à un poste ; jamais
-# versionnés (le modele.docx du pack exemple se recrée avec
-# outils/creer_pack_exemple.py).
+# versionnés, sauf le modèle neutre du pack exemple et celui des tests.
 *.docx
 *.pdf
+!packs/exemple/modele.docx
+!tests/donnees/packs/exemple/modele.docx

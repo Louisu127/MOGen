@@ -69,9 +69,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .erreurs import Diagnostics, ErreurConfiguration, ErreurMogen, ErreurSaisie
+from .traduction import N_, _, ngettext
 
 #: Métadonnées qui doivent être renseignées pour diffuser (visas du cartouche).
-VISAS = (("verificateur", "vérificateur"), ("approbateur", "approbateur"))
+#: Chaque visa a son message entier (D72 : pas de mot inséré dans une phrase,
+#: l'article et l'accord dépendent de la langue) ; marqué ``N_``, traduit et
+#: rempli ({cle}) à l'emploi.
+VISAS = (
+    ("verificateur", N_("le vérificateur n'est pas renseigné (métadonnée « {cle} ») : le "
+                        "cartouche d'un document diffusé doit être complet.")),
+    ("approbateur", N_("l'approbateur n'est pas renseigné (métadonnée « {cle} ») : le "
+                       "cartouche d'un document diffusé doit être complet.")),
+)
 
 
 def _nom_fichier(texte: str) -> str:
@@ -116,6 +125,45 @@ def fichiers_revision(dossier_diffusion: Path, reference: str, revision: str) ->
                      docx=dossier / f"{base}.docx", pdf=dossier / f"{base}.pdf")
 
 
+#: États d'une révision affichés dans l'éditeur (D71) : valeur → libellé.
+ETATS_REVISION = {"diffusee": N_("Diffusée"), "brouillon": N_("Brouillon")}
+
+
+def libelle_etat(etat: str) -> str:
+    """Libellé traduit d'un état de ``ETATS_REVISION`` (D72), vide s'il est inconnu."""
+    return _(ETATS_REVISION[etat]) if etat in ETATS_REVISION else ""
+
+
+def etat_revision(dossier_diffusion: Path | None, reference: str, revision: str) -> str:
+    """État d'une révision, d'après le dossier de diffusion (D71) : « diffusee » ou « brouillon ».
+
+    Même règle que ``revision_diffusee`` (la copie figée fait foi, D49), mais
+    à partir de la seule référence et de l'indice : sert aux fiches de la
+    bibliothèque et aux fichiers récents, sans ouvrir le document.
+
+    Paramètres :
+        dossier_diffusion : dossier de diffusion de ``mogen.toml`` ; ``None``
+                            (non réglé) = toujours « brouillon ».
+        reference, revision : métadonnées du document ; l'une vide =
+                            « brouillon » (rien ne peut avoir été diffusé).
+    """
+    if dossier_diffusion is None or not reference.strip() or not revision.strip():
+        return "brouillon"
+    copie = fichiers_revision(dossier_diffusion, reference.strip(), revision.strip()).mogen
+    return "diffusee" if copie.is_file() else "brouillon"
+
+
+def est_brouillon(dossier_diffusion: Path | None, document) -> bool:
+    """Le Word d'un document généré hors diffusion est-il un brouillon (D63) ?
+
+    Oui tant que la révision courante n'est pas diffusée (pas de dossier de
+    diffusion réglé : jamais diffusée, donc toujours brouillon). Une révision
+    déjà diffusée, régénérée, n'a pas de mention : son contenu est celui de la
+    révision officielle (choix de l'auteur).
+    """
+    return revision_diffusee(dossier_diffusion, document) is None
+
+
 def revision_diffusee(dossier_diffusion: Path | None, document) -> Diffusion | None:
     """La révision courante du document est-elle déjà diffusée ?
 
@@ -147,26 +195,33 @@ def problemes_diffusion(document, dossier_diffusion: Path | None) -> list[str]:
     """
     problemes = []
     if dossier_diffusion is None:
-        problemes.append("aucun dossier de diffusion n'est réglé : indiquez-le dans "
-                         "mogen.toml ([diffusion] dossier = 'D:\\Diffusion').")
+        problemes.append(_("aucun dossier de diffusion n'est réglé : indiquez-le dans mogen.toml "
+                           "([diffusion] dossier = 'D:\\Diffusion')."))
     meta = document.metadonnees
     reference = (meta.reference or "").strip()
     revision = (meta.revision or "").strip()
     if not reference:
-        problemes.append("le document n'a pas de référence.")
+        problemes.append(_("le document n'a pas de référence."))
     if not revision:
-        problemes.append("le document n'a pas de révision.")
-    for cle, libelle in VISAS:
+        problemes.append(_("le document n'a pas de révision."))
+    for cle, message in VISAS:
         if not str(meta.valeurs.get(cle) or "").strip():
-            problemes.append(f"le {libelle} n'est pas renseigné (métadonnée « {cle} ») : le "
-                             "cartouche d'un document diffusé doit être complet.")
+            problemes.append(_(message).format(cle=cle))
     if dossier_diffusion is not None and reference and revision:
         deja = revision_diffusee(dossier_diffusion, document)
         if deja is not None:
-            date = f" le {deja.date:%d/%m/%Y}" if deja.date else ""
-            problemes.append(f"la révision {revision} de {reference} a déjà été diffusée{date} "
-                             f"({deja.dossier}) ; pour modifier le document, ouvrez la "
-                             "révision suivante (historique › Nouvelle révision).")
+            # Deux phrases entières, avec ou sans date (D72 : pas de fragment).
+            if deja.date:
+                message = _("la révision {revision} de {reference} a déjà été diffusée le "
+                            "{date} ({dossier}) ; pour modifier le document, ouvrez la "
+                            "révision suivante (historique › Nouvelle révision).")
+            else:
+                message = _("la révision {revision} de {reference} a déjà été diffusée "
+                            "({dossier}) ; pour modifier le document, ouvrez la révision "
+                            "suivante (historique › Nouvelle révision).")
+            problemes.append(message.format(
+                revision=revision, reference=reference, dossier=deja.dossier,
+                date=f"{deja.date:%d/%m/%Y}" if deja.date else ""))
     return problemes
 
 
@@ -202,10 +257,13 @@ def diffuser(document, archive_mogen: Path, pack, dossier_diffusion: Path | None
 
     refus = Diagnostics()
     for probleme in problemes_diffusion(document, dossier_diffusion):
-        refus.erreur(f"diffusion refusée : {probleme}")
+        refus.erreur(_("diffusion refusée : {probleme}").format(probleme=probleme))
     if diagnostics is not None and diagnostics.contient_erreurs:
-        refus.erreur(f"diffusion refusée : le document contient {len(diagnostics.erreurs)} "
-                     "erreur(s) ; corrigez-les d'abord.")
+        nombre = len(diagnostics.erreurs)
+        refus.erreur(ngettext("diffusion refusée : le document contient {n} erreur ; "
+                              "corrigez-la d'abord.",
+                              "diffusion refusée : le document contient {n} erreurs ; "
+                              "corrigez-les d'abord.", nombre).format(n=nombre))
     if refus:
         raise ErreurSaisie(refus)
 
@@ -214,22 +272,24 @@ def diffuser(document, archive_mogen: Path, pack, dossier_diffusion: Path | None
     try:
         cible.dossier.mkdir(parents=True, exist_ok=True)
     except OSError as erreur:
-        raise ErreurConfiguration(f"dossier de diffusion inaccessible ({cible.dossier}) : "
-                                  f"{erreur}") from erreur
+        raise ErreurConfiguration(_("dossier de diffusion inaccessible ({dossier}) : {erreur}").format(
+                                      dossier=cible.dossier, erreur=erreur)) from erreur
     for chemin in (cible.docx, cible.pdf):
         if chemin.exists():
             # Restes d'une diffusion interrompue sans son .mogen : on ne les
             # écrase pas sans que l'utilisateur les ait regardés.
-            raise ErreurSaisie(f"diffusion refusée : {chemin} existe déjà sans copie figée "
-                               "du document (diffusion interrompue ?). Supprimez ou déplacez "
-                               "ce fichier après vérification, puis recommencez.")
+            raise ErreurSaisie(_("diffusion refusée : {chemin} existe déjà sans copie figée du "
+                                 "document (diffusion interrompue ?). Supprimez ou déplacez ce "
+                                 "fichier après vérification, puis recommencez.").format(
+                                   chemin=chemin))
 
     provisoire = Path(tempfile.mkdtemp(prefix=".en-cours-", dir=cible.dossier))
     places: list[Path] = []
     try:
         try:
             docx = provisoire / cible.docx.name
-            rendu_docx.generer_docx(document, pack, docx)
+            # Documents officiels : jamais de filigrane « BROUILLON » (D63).
+            rendu_docx.generer_docx(document, pack, docx, brouillon=False)
             conversion_pdf.convertir_en_pdf(docx, provisoire / cible.pdf.name, convertisseur)
             # copyfile (pas copy2) : la date du fichier figé est celle de la diffusion.
             shutil.copyfile(archive_mogen, provisoire / cible.mogen.name)
@@ -239,7 +299,7 @@ def diffuser(document, archive_mogen: Path, pack, dossier_diffusion: Path | None
                 places.append(final)
                 _lecture_seule(final)
         except OSError as erreur:
-            raise ErreurMogen(f"diffusion impossible : {erreur}") from erreur
+            raise ErreurMogen(_("diffusion impossible : {erreur}").format(erreur=erreur)) from erreur
     except BaseException:
         # Rien d'incomplet ne doit rester : les fichiers déjà placés sont retirés.
         for final in places:

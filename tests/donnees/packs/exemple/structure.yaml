@@ -1,0 +1,145 @@
+# structure.yaml — Règles et mise en page du pack « exemple ».
+#
+# Ce fichier décrit ce que MOGen exige d'un document (métadonnées, sections,
+# types de blocs, format des révisions) et comment il le met en page dans
+# modele.docx (styles Word, textes des titres, figures).
+# Référence complète : ARCHITECTURE.md, section 6.
+
+# Nom du type de document : comparé à la métadonnée « type » des documents.
+nom: mode-operatoire
+
+metadonnees:
+  # Champs qui doivent être présents et remplis dans chaque document.
+  obligatoires: [reference, titre, type, revision, auteur, date]
+  # Champs prévus mais facultatifs (vérification et approbation peuvent
+  # intervenir après la rédaction).
+  facultatives: [verificateur, approbateur]
+
+# Indice de révision : lettres (A, B… Z, AA) ou nombres (01, 02…).
+revision: lettres
+
+# Sections hors étapes, dans l'ordre du document. « titre » : titre affiché
+# quand le document n'en donne pas. « obligatoire: true » pour l'exiger.
+sections:
+  - id: materiel
+    titre: Matériel
+  - id: outillage
+    titre: Outillage
+  - id: epi
+    titre: Équipements de protection individuelle
+  - id: prerequis
+    titre: Prérequis
+  # « references: true » : section des documents de référence ; l'éditeur y
+  # propose le bouton « + Liste des documents de référence » (liste à puces de
+  # tous les documents cités, sur deux colonnes dans le Word). Une seule
+  # section par type de document devrait porter cette clé.
+  - id: documents-reference
+    titre: Documents de référence
+    references: true
+
+# Découpage de la partie opératoire (facultatif) : groupes d'étapes au-dessus
+# des étapes, jusqu'à 2 niveaux (ex. Partie › Chapitre). Absent : étapes à
+# plat, comme dans ce pack. Exemple avec des chapitres :
+#
+# operatoire:
+#   niveaux:                       # du plus haut au plus bas
+#     - nom: Chapitre              # nom affiché dans l'éditeur et les messages
+#       format_titre: "{numero}. {titre}"
+#       style_titre: Titre 2       # (passer alors style_titre_etape à Titre 3)
+#   etapes_hors_groupe: false      # true : une étape peut rester hors chapitre
+#   numerotation: continue         # continue : 1, 2, 3… ; par_niveau : 1.1, 1.2, 2.1…
+
+# Types de blocs : un style de paragraphe du modèle Word chacun.
+# L'apparence (encadré, couleur, retrait) se règle dans le style, dans Word.
+# « prefixe » : texte écrit en gras au début du bloc.
+types_blocs:
+  explication:
+    style: MOGen Explication
+  remarque:
+    style: MOGen Remarque
+    prefixe: "Remarque : "
+  attention:
+    style: MOGen Attention
+    prefixe: "ATTENTION : "
+  danger:
+    style: MOGen Danger
+    prefixe: "DANGER : "
+
+rendu:
+  # Titre placé avant la première étape ("" pour aucun).
+  titre_partie_etapes: Mode opératoire
+  # Styles des titres. Styles prédéfinis de Word : nom français ou anglais
+  # (Titre 1 = Heading 1, Légende = Caption).
+  style_titre_section: Titre 1
+  style_titre_partie_etapes: Titre 1
+  style_titre_etape: Titre 2
+  # {numero} : numéro de l'étape ; {titre} : son titre.
+  format_titre_etape: "Étape {numero} – {titre}"
+  # Étape sans titre (option « Titres d'étape facultatifs » du document).
+  format_titre_etape_sans_titre: "Étape {numero}"
+  # Texte d'une référence à une étape (le numéro devient un renvoi Word).
+  format_reference: "étape {numero}"
+  # Format des dates dans la page de garde et l'historique
+  # (%d jour, %m mois, %Y année).
+  format_date: "%d/%m/%Y"
+  # Blocs en liste (bouton « • » ou « 1. » d'un bloc) : styles Word dont la
+  # puce ou la numérotation est reprise. Le paragraphe garde le style de son
+  # type de bloc (un encadré DANGER reste un encadré).
+  style_liste_puces: Liste à puces
+  style_liste_numeros: Liste numérotée
+  # Références à un autre document ([[doc:DOC012]], D50) : style de
+  # **caractère** du modèle Word appliqué à la référence citée.
+  style_reference_document: MOGen Référence
+  # Palette de couleurs, commune au texte des blocs (bouton « A ») et aux
+  # annotations des figures : couleurs de la charte, puis couleurs vives de
+  # toutes les teintes, pour repérer un élément par sa couleur dans tout le
+  # document. 1 à 32 couleurs « #RRGGBB » entre guillemets ; une autre
+  # couleur reste possible dans l'éditeur (« Autre… »).
+  palette:
+    - "#0E7C86"   # sarcelle
+    - "#263238"   # anthracite
+    - "#6B7280"   # gris
+    - "#FFFFFF"   # blanc
+    - "#E53935"   # rouge
+    - "#B71C1C"   # cramoisi
+    - "#EC407A"   # rose
+    - "#D500F9"   # magenta
+    - "#8E24AA"   # violet
+    - "#3949AB"   # indigo
+    - "#1E88E5"   # bleu
+    - "#29B6F6"   # bleu ciel
+    - "#00ACC1"   # cyan
+    - "#00BFA5"   # turquoise
+    - "#43A047"   # vert
+    - "#00C853"   # vert vif
+    - "#7CB342"   # vert anis
+    - "#827717"   # olive
+    - "#FDD835"   # jaune
+    - "#FFB300"   # ambre
+    - "#FB8C00"   # orange vif
+    - "#6D4C41"   # brun
+  figure:
+    # dessous : figures sous le texte de l'étape ;
+    # cote    : texte à gauche, figures (empilées) à droite.
+    # Disposition par défaut : chaque étape peut choisir la sienne dans
+    # l'éditeur (liste « Disposition » des figures, D58).
+    disposition: dessous
+    # Disposition « dessous », étape à plusieurs figures : nombre de figures
+    # côte à côte sur une rangée (1 à 4) ; une figure seule n'est pas concernée.
+    par_rangee: 2
+    # Points par pouce des images dans le Word, à leur taille imprimée : une
+    # photo plus fine est réduite à la génération (l'original reste intact
+    # dans le .mogen). 0 = jamais réduite ; sinon 72 à 600.
+    resolution: 200
+    # Police du texte des annotations (formes, flèches, textes dessinés sur les
+    # figures dans l'éditeur), fichier placé dans le dossier du pack.
+    police: polices/DejaVuSans-Bold.ttf
+    # Taille maximale : fraction de la largeur de texte (ou de la colonne
+    # de la figure en disposition « cote ») et de la hauteur de texte.
+    largeur_max: 0.8
+    hauteur_max: 0.45
+    # Disposition « cote » : part de la largeur réservée à la figure.
+    largeur_colonne: 0.45
+    style: MOGen Figure
+    style_legende: Légende
+    format_legende: "Figure {numero} – {titre}"

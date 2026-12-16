@@ -28,7 +28,8 @@ Syntaxe reconnue (ARCHITECTURE.md §5.2, décision D6)
     [[doc:REFERENCE]]                référence à un autre document (D50)
                                      (ancienne forme [[doc:REFERENCE#id]]
                                      encore lue, voir ``modele.Reference``)
-    \X          caractère X pris littéralement, pour X parmi \ * _ ^ ~ [ ]
+    {#RRGGBB}texte{/}                texte en couleur (D66)
+    \X          caractère X pris littéralement, pour X parmi \ * _ ^ ~ [ ] {
 
 Ce n'est **pas** du Markdown : ``__texte__`` signifie souligné (et non gras),
 et il n'y a ni titres, ni listes, ni liens.
@@ -66,6 +67,15 @@ Règles de lecture (choix non évidents)
    le texte fautif est conservé tel quel dans le résultat, pour ne rien
    perdre.
 
+8. **Couleur** (D66) : ``{#RRGGBB}`` donne cette couleur au texte qui suit,
+   ``{/}`` revient à la couleur du style. Seules ces deux formes exactes
+   sont du balisage (« {x} », « {#12} » restent du texte). Pas
+   d'imbrication : une nouvelle couleur remplace la précédente. La couleur
+   est indépendante des styles (« {#E53935}**a**{/} » = « **{#E53935}a{/}** »)
+   et n'obéit pas à la règle des espaces. Une **référence** ne prend pas la
+   couleur (sa mise en forme Word est celle des renvois). Couleur jamais
+   fermée : erreur, la couleur s'applique jusqu'à la fin.
+
 Limite connue de la réécriture
 ------------------------------
 ``serialiser`` place les espaces situés au bord d'un passage mis en forme
@@ -84,6 +94,7 @@ import re
 from dataclasses import dataclass, field
 
 from .erreurs import Diagnostics, Position
+from .traduction import N_, _
 from .modele import (
     AUCUN_STYLE,
     ElementEnLigne,
@@ -97,8 +108,13 @@ from .modele import (
 # Constantes de syntaxe
 # ---------------------------------------------------------------------------
 
-#: Caractères qu'une barre oblique inverse rend littéraux (règle 4).
-CARACTERES_ECHAPPABLES = frozenset("\\*_^~[]")
+#: Caractères qu'une barre oblique inverse rend littéraux (règle 4) ; « { »
+#: depuis D66 (balisage des couleurs).
+CARACTERES_ECHAPPABLES = frozenset("\\*_^~[]{")
+
+#: Balises de couleur (D66, règle 8) : ouverture « {#RRGGBB} », fermeture « {/} ».
+_MOTIF_COULEUR_OUVRANTE = re.compile(r"\{(#[0-9A-Fa-f]{6})\}")
+FERMETURE_COULEUR = "{/}"
 
 #: Délimiteurs de style, **du plus long au plus court** (règle 3) : la
 #: lecture essaie les délimiteurs dans cet ordre.
@@ -142,12 +158,13 @@ _MOTIF_REF_DOCUMENT = re.compile(r"doc:([^\s#\[\]]+)(?:#([^\s#\[\]]+))?")
 _STYLES_VERTICAUX = frozenset({Style.EXPOSANT, Style.INDICE})
 
 # Nom lisible de chaque style, pour les messages (« le passage en gras »).
+# Marqués ``N_`` et traduits à l'emploi (D72).
 _NOM_PASSAGE: dict[Style, str] = {
-    Style.GRAS: "en gras",
-    Style.ITALIQUE: "en italique",
-    Style.SOULIGNE: "souligné",
-    Style.EXPOSANT: "en exposant",
-    Style.INDICE: "en indice",
+    Style.GRAS: N_("en gras"),
+    Style.ITALIQUE: N_("en italique"),
+    Style.SOULIGNE: N_("souligné"),
+    Style.EXPOSANT: N_("en exposant"),
+    Style.INDICE: N_("en indice"),
 }
 
 
@@ -203,11 +220,13 @@ def analyser(texte: str, origine: Position | None = None) -> ResultatBalisage:
 
     # Caractères du segment en cours, tous avec les mêmes styles.
     tampon: list[str] = []
+    # Couleur active (règle 8) et position de sa balise d'ouverture.
+    couleur: list = [None, 0]
 
     def terminer_segment() -> None:
         """Range le texte accumulé dans un segment aux styles actuels."""
         if tampon:
-            elements.append(Segment("".join(tampon), frozenset(styles_actifs)))
+            elements.append(Segment("".join(tampon), frozenset(styles_actifs), couleur[0]))
             tampon.clear()
 
     def position_de(indice: int) -> Position:
@@ -225,14 +244,27 @@ def analyser(texte: str, origine: Position | None = None) -> ResultatBalisage:
             i += 2
             continue
 
+        # --- Couleur {#RRGGBB} … {/} (règle 8) -----------------------------
+        if caractere == "{":
+            ouverture = _MOTIF_COULEUR_OUVRANTE.match(texte, i)
+            if ouverture is not None:
+                terminer_segment()
+                couleur[0], couleur[1] = ouverture.group(1).upper(), i
+                i = ouverture.end()
+                continue
+            if texte.startswith(FERMETURE_COULEUR, i):
+                terminer_segment()
+                couleur[0] = None
+                i += len(FERMETURE_COULEUR)
+                continue
+
         # --- Référence [[...]] ----------------------------------------------
         if texte.startswith(OUVERTURE_REFERENCE, i):
             fin = texte.find(FERMETURE_REFERENCE, i + len(OUVERTURE_REFERENCE))
             if fin == -1:
                 diagnostics.erreur(
-                    "référence non fermée : « [[ » sans « ]] » correspondant. "
-                    "Fermez la référence, ou écrivez « \\[\\[ » pour obtenir "
-                    "des crochets.",
+                    _("référence non fermée : « [[ » sans « ]] » correspondant. Fermez la "
+                      "référence, ou écrivez « \\[\\[ » pour obtenir des crochets."),
                     position_de(i),
                 )
                 # On garde « [[ » comme du texte et on poursuit l'analyse
@@ -246,9 +278,9 @@ def analyser(texte: str, origine: Position | None = None) -> ResultatBalisage:
             reference = _lire_reference(interieur, frozenset(styles_actifs), position_de(i))
             if reference is None:
                 diagnostics.erreur(
-                    f"référence mal formée « {texte[i:fin_reference]} » : la forme "
-                    "attendue est [[etape:identifiant]] ou "
-                    "[[doc:REFERENCE]].",
+                    _("référence mal formée « {texte} » : la forme attendue est "
+                      "[[etape:identifiant]] ou [[doc:REFERENCE]].").format(
+                        texte=texte[i:fin_reference]),
                     position_de(i),
                 )
                 tampon.append(texte[i:fin_reference])
@@ -279,8 +311,7 @@ def analyser(texte: str, origine: Position | None = None) -> ResultatBalisage:
                 # Règle 6 : exposant et indice simultanés.
                 if style in _STYLES_VERTICAUX and _STYLES_VERTICAUX & styles_actifs.keys():
                     diagnostics.erreur(
-                        "exposant et indice ne peuvent pas être combinés sur le "
-                        "même texte.",
+                        _("exposant et indice ne peuvent pas être combinés sur le même texte."),
                         position_de(i),
                     )
                 styles_actifs[style] = i
@@ -298,14 +329,20 @@ def analyser(texte: str, origine: Position | None = None) -> ResultatBalisage:
 
     terminer_segment()
 
+    if couleur[0] is not None:
+        diagnostics.erreur(
+            _("le passage en couleur ouvert par « {{{couleur}}} » n'est jamais fermé : ajoutez « "
+              "{{/}} » à la fin du passage.").format(couleur=couleur[0]), position_de(couleur[1]))
+
     # Passages jamais fermés : une erreur par style, à l'endroit de l'ouverture.
     for style, indice_ouverture in styles_actifs.items():
         jeton = DELIMITEUR_DU_STYLE[style]
         jeton_echappe = "".join("\\" + c for c in jeton)
         diagnostics.erreur(
-            f"le passage {_NOM_PASSAGE[style]} ouvert par « {jeton} » n'est jamais "
-            f"fermé : ajoutez « {jeton} » à la fin du passage, ou écrivez "
-            f"« {jeton_echappe} » pour obtenir le symbole lui-même.",
+            _("le passage {style} ouvert par « {jeton} » n'est jamais fermé : ajoutez « "
+              "{jeton} » à la fin du passage, ou écrivez « {jeton_echappe} » pour obtenir le "
+              "symbole lui-même.").format(
+                style=_(_NOM_PASSAGE[style]), jeton=jeton, jeton_echappe=jeton_echappe),
             position_de(indice_ouverture),
         )
 
@@ -389,7 +426,8 @@ def fusionner_segments(elements: list[ElementEnLigne]) -> list[ElementEnLigne]:
     """Normalise une liste d'éléments en ligne.
 
     - supprime les segments vides ;
-    - fusionne les segments consécutifs qui ont exactement les mêmes styles.
+    - fusionne les segments consécutifs qui ont exactement les mêmes styles
+      et la même couleur.
 
     Deux contenus qui s'affichent de la même façon ont ainsi la même forme,
     ce qui permet de les comparer (tests, détection de modification par la
@@ -407,8 +445,10 @@ def fusionner_segments(elements: list[ElementEnLigne]) -> list[ElementEnLigne]:
             if not element.texte:
                 continue
             dernier = resultat[-1] if resultat else None
-            if isinstance(dernier, Segment) and dernier.styles == element.styles:
-                resultat[-1] = Segment(dernier.texte + element.texte, element.styles)
+            if (isinstance(dernier, Segment) and dernier.styles == element.styles
+                    and dernier.couleur == element.couleur):
+                resultat[-1] = Segment(dernier.texte + element.texte, element.styles,
+                                       element.couleur)
                 continue
         resultat.append(element)
     return resultat
@@ -447,6 +487,11 @@ def serialiser(contenu: list[ElementEnLigne]) -> str:
     # restreint cet ensemble : un style absent de ce segment sera fermé avant
     # les espaces puis rouvert après, au lieu de « déborder » sur eux.
     masque_espaces: frozenset[Style] = frozenset(Style)
+    # Couleur (règle 8) : couleur ouverte, et vrai si tous les segments
+    # d'espaces en attente ont cette même couleur (sinon elle est fermée avant
+    # eux, comme un style, pour que la relecture redonne le même contenu).
+    couleur_ouverte: str | None = None
+    espaces_meme_couleur = True
 
     for element in contenu:
         if isinstance(element, Segment):
@@ -455,33 +500,48 @@ def serialiser(contenu: list[ElementEnLigne]) -> str:
             if not coeur:
                 espaces_en_attente += texte
                 masque_espaces &= element.styles
+                espaces_meme_couleur &= element.couleur == couleur_ouverte
                 continue
             debut = texte[: len(texte) - len(texte.lstrip())]
             fin = texte[len(texte.rstrip()):]
             styles_voulus = element.styles
+            couleur_voulue = element.couleur
             ecriture = _echapper(coeur, styles_voulus)
         else:
             debut = fin = ""
             styles_voulus = element.styles
+            couleur_voulue = None  # une référence ne prend pas la couleur
             ecriture = _ecrire_reference(element)
 
         # Styles qui continuent sans interruption à travers les espaces.
         styles_maintenus = styles_ouverts & styles_voulus & masque_espaces
+        couleur_maintenue = (couleur_ouverte is not None and couleur_ouverte == couleur_voulue
+                             and espaces_meme_couleur)
 
         # 1. Fermer les styles qui s'arrêtent, collés au texte précédent.
         morceaux.append(_fermants(styles_ouverts - styles_maintenus))
+        # 1 bis. Fermer la couleur si elle change (ou ne couvre pas les espaces).
+        if couleur_ouverte is not None and not couleur_maintenue:
+            morceaux.append(FERMETURE_COULEUR)
         # 2. Espaces entre les deux morceaux.
         morceaux.append(espaces_en_attente + debut)
+        # 2 bis. Ouvrir la nouvelle couleur.
+        if couleur_voulue is not None and not couleur_maintenue:
+            morceaux.append(f"{{{couleur_voulue}}}")
         # 3. Ouvrir les nouveaux styles, collés au texte suivant.
         morceaux.append(_ouvrants(styles_voulus - styles_maintenus))
         # 4. Le texte lui-même.
         morceaux.append(ecriture)
 
         styles_ouverts = styles_voulus
+        couleur_ouverte = couleur_voulue
         espaces_en_attente = fin
         masque_espaces = frozenset(Style)
+        espaces_meme_couleur = True
 
     morceaux.append(_fermants(styles_ouverts))
+    if couleur_ouverte is not None:
+        morceaux.append(FERMETURE_COULEUR)
     morceaux.append(espaces_en_attente)
     return "".join(morceaux)
 
@@ -542,7 +602,10 @@ def _echapper(texte: str, styles: frozenset[Style] = AUCUN_STYLE) -> str:
         pourrait former « [[ » avec ce qui suit) ;
       - ``]`` : jamais ambigu hors d'une référence, jamais échappé ;
       - ``\`` : échappé (doublé) s'il précède un caractère échappable ou s'il
-        est au bord droit ; laissé tel quel sinon (chemins Windows).
+        est au bord droit ; laissé tel quel sinon (chemins Windows) ;
+      - ``{`` (D66) : échappé s'il commence une balise de couleur
+        (« {#RRGGBB} », « {/} ») ou s'il est au bord droit (il pourrait en
+        former une avec ce qui suit) ; laissé tel quel sinon (« {x} »).
     """
     resultat: list[str] = []
     for i, caractere in enumerate(texte):
@@ -567,6 +630,9 @@ def _echapper(texte: str, styles: frozenset[Style] = AUCUN_STYLE) -> str:
             echapper = suivant in (None, "[")
         elif caractere == "\\":
             echapper = suivant is None or suivant in CARACTERES_ECHAPPABLES
+        elif caractere == "{":
+            echapper = (suivant is None or texte.startswith(FERMETURE_COULEUR, i)
+                        or _MOTIF_COULEUR_OUVRANTE.match(texte, i) is not None)
         else:
             echapper = False
 

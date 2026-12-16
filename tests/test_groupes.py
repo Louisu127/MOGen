@@ -38,7 +38,11 @@ except ImportError:
     QT = False
 
 DOSSIER_PRINCIPAL = Path(__file__).resolve().parent.parent
-PACK_EXEMPLE = DOSSIER_PRINCIPAL / "packs" / "exemple"
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
+PACK_EXEMPLE = DOSSIER_PACKS_TEST / "exemple"
 #: Exemple PRO-012 : ``document.yaml`` extrait (cœur, D42) ; l'éditeur ouvre
 #: une archive construite à partir de lui (D41).
 from tests.exemples_mogen import (  # noqa: E402
@@ -405,8 +409,8 @@ class TestEditeur(unittest.TestCase):
         self.fenetre.action_ajouter_groupe.trigger()
         onglet._panneau_element.champ_titre.textEdited.emit("Dépose")
         self.assertEqual(self.libelles_arbre(), [
-            "Chapitre 1 · Préparation", "1.1. Consigner la machine",
-            "Chapitre 2 · Dépose", "2.1. Démonter le carter"])
+            "Chapitre 1 · Préparation", "Étape 1.1 · Consigner la machine",
+            "Chapitre 2 · Dépose", "Étape 2.1 · Démonter le carter"])
         onglet._valider()
         self.assertEqual(onglet.diagnostics, [])
         # La ligne de l'étape est bien sous celle du chapitre dans l'arbre.
@@ -431,7 +435,7 @@ class TestEditeur(unittest.TestCase):
         self.assertEqual(self.libelles_arbre()[-1], "Chapitre 1 · Dépose")
         # Glisser l'étape 1 sur le chapitre : elle y entre en tête.
         onglet._deposer(("etape", 0), ("groupe", 0), "apres")
-        self.assertEqual(self.libelles_arbre()[-1], "1.1. Consigner la machine")
+        self.assertEqual(self.libelles_arbre()[-1], "Étape 1.1 · Consigner la machine")
         # Supprimer le chapitre seul : ses étapes restent.
         onglet.selectionner(("groupe", 0))
         with mock.patch.object(QMessageBox, "exec"), \

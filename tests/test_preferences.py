@@ -53,6 +53,28 @@ from mogen.erreurs import ErreurConfiguration, ErreurMogen  # noqa: E402
 
 APPLICATION = QApplication.instance() or QApplication([])
 
+
+def setUpModule() -> None:  # noqa: N802 (nom imposé par unittest)
+    """Libère les fenêtres des modules précédents (voir
+    ``exemples_mogen.liberer_fenetres_restantes``) : les tests d'apparence
+    repolissent tous les widgets existants."""
+    from tests.exemples_mogen import liberer_fenetres_restantes
+    liberer_fenetres_restantes()
+
+
+def retirer_feuille_de_style() -> None:
+    """Retire la feuille de style de l'application après un test d'apparence (D70).
+
+    Les autres tests créent beaucoup de fenêtres qui restent en mémoire
+    jusqu'à la fin de la série ; avec la feuille de style, chaque création
+    et chaque ``setStyleSheet`` local coûtent plus cher, et la série entière
+    durait environ trois fois plus longtemps. L'éditeur réel n'a qu'une
+    fenêtre : la différence y est de l'ordre de 20 ms par changement
+    d'élément (mesurée). Les autres tests restent ainsi dans l'état où ils
+    ont été écrits (sans feuille de style).
+    """
+    APPLICATION.setStyleSheet("")
+
 #: mogen.toml livré avec MOGen (dossier principal).
 TOML_LIVRE = config.DOSSIER_PRINCIPAL / "mogen.toml"
 
@@ -287,9 +309,13 @@ class TestDocBuilder(BaseTemporaire):
         self.assertEqual(vus["options"]["timeout"], 30)
 
     def test_chemins_echappes(self) -> None:
-        script = conversion_pdf.script_docbuilder(
-            Path('/tmp/dossier "x"/l\'été.docx'), Path("/tmp/s.pdf"), Path("/tmp/t"))
-        self.assertIn('OpenFile("/tmp/dossier \\"x\\"/l\'été.docx")', script)
+        source = Path('/tmp/dossier "x"/l\'été.docx')
+        script = conversion_pdf.script_docbuilder(source, Path("/tmp/s.pdf"), Path("/tmp/t"))
+        # Chemin absolu selon le système (« D:/tmp/… » sous Windows), guillemets
+        # échappés, apostrophe et accent laissés tels quels.
+        attendu = source.resolve().as_posix().replace('"', '\\"')
+        self.assertIn(f'OpenFile("{attendu}")', script)
+        self.assertIn('dossier \\"x\\"/l\'été.docx', script)
 
     def test_pas_de_pdf(self) -> None:
         def echouer(commande, env, **options):
@@ -334,6 +360,7 @@ class TestDialoguePreferences(BaseTemporaire):
         super().setUp()
         from mogen.gui import apparence
         self.apparence = apparence
+        self.addCleanup(retirer_feuille_de_style)
         self.addCleanup(apparence.appliquer_apparence, APPLICATION, "systeme", 0)
         self.toml.write_text("[packs]\ndossier = 'packs'\ndefaut = 'exemple'\n"
                              "[conversion_pdf]\n# moteur = \"word\"\ndelai = 120\n",
@@ -416,7 +443,8 @@ class TestDialoguePreferences(BaseTemporaire):
     def test_annuler_retablit_l_apparence(self) -> None:
         boite = self.dialogue()
         boite.theme.setCurrentIndex(boite.theme.findData("sombre"))   # aperçu immédiat
-        self.assertEqual(APPLICATION.style().name().lower(), "fusion")
+        from mogen.gui.apparence import style_de_base
+        self.assertEqual(style_de_base(APPLICATION).lower(), "fusion")
         avant = self.toml.read_bytes()
         boite.reject()
         self.assertEqual(self.toml.read_bytes(), avant)
@@ -483,20 +511,23 @@ class TestApparence(unittest.TestCase):
     def setUp(self) -> None:
         from mogen.gui import apparence
         self.apparence = apparence
+        self.addCleanup(retirer_feuille_de_style)
         self.addCleanup(apparence.appliquer_apparence, APPLICATION, "systeme", 0)
 
     def test_sombre_puis_clair(self) -> None:
-        origine = APPLICATION.style().name()
+        # Depuis D70, Fusion dans les deux thèmes (avant : natif en clair).
         police = APPLICATION.font().pointSize()
         self.assertEqual(self.apparence.appliquer_apparence(APPLICATION, "sombre", 14), "sombre")
-        self.assertEqual(APPLICATION.style().name().lower(), "fusion")
+        self.assertEqual(self.apparence.style_de_base(APPLICATION).lower(), "fusion")
         fond = APPLICATION.palette().color(QPalette.ColorRole.Window)
         texte = APPLICATION.palette().color(QPalette.ColorRole.WindowText)
         self.assertLess(fond.lightness(), 80)
         self.assertGreater(texte.lightness(), 180)
         self.assertEqual(APPLICATION.font().pointSize(), 14)
         self.assertEqual(self.apparence.appliquer_apparence(APPLICATION, "clair", 0), "clair")
-        self.assertEqual(APPLICATION.style().name(), origine)
+        self.assertEqual(self.apparence.style_de_base(APPLICATION).lower(), "fusion")
+        fond = APPLICATION.palette().color(QPalette.ColorRole.Window)
+        self.assertGreater(fond.lightness(), 200)
         self.assertEqual(APPLICATION.font().pointSize(), police)
 
     def test_theme_inconnu_comme_le_systeme(self) -> None:

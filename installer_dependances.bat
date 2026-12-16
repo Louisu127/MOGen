@@ -58,7 +58,7 @@ if not "%CODE_RETOUR%"=="0" (
 )
 
 rem Verification : chaque bibliotheque doit pouvoir etre importee.
-"%PYTHON%" -X utf8 -c "import ruamel.yaml, PySide6, docx, docxtpl; print('ruamel.yaml', ruamel.yaml.__version__, ': OK'); print('PySide6', PySide6.__version__, ': OK'); print('python-docx, docxtpl : OK')"
+"%PYTHON%" -X utf8 -c "import ruamel.yaml, PySide6, docx, docxtpl, PIL, babel; print('ruamel.yaml', ruamel.yaml.__version__, ': OK'); print('PySide6', PySide6.__version__, ': OK'); print('python-docx, docxtpl, Pillow : OK'); print('Babel', babel.__version__, ': OK (traductions)')"
 set "CODE_RETOUR=%ERRORLEVEL%"
 if "%CODE_RETOUR%"=="0" (
     echo.

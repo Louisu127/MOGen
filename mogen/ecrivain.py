@@ -43,6 +43,11 @@ Règles de mise à jour (choix non évidents)
   valeur non simple. L'utilisateur garde ainsi la main pour corriger.
 - Nouveaux champs : insérés à leur place habituelle (ex. « titre » après
   « id ») ; nouveaux éléments : ajoutés sans commentaire.
+- Figures d'une étape (D58) : l'ancienne forme « figure: » (une figure) est
+  **gardée** tant que l'étape n'a qu'une figure, celle-là même : un ancien
+  fichier n'est pas réécrit sans raison. Dès qu'il y a deux figures (ou une
+  figure nouvelle), l'étape passe à la liste « figures: » ; le nœud de
+  l'ancienne figure y est repris avec ses commentaires.
 - Un nœud ne peut servir qu'à un seul élément : un élément dupliqué qui
   aurait gardé le numéro de son original reçoit un nœud neuf (sinon YAML
   écrirait une ancre « &id001 »).
@@ -77,13 +82,23 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 from .balisage import analyser, serialiser
 from .lecteur import SourceYaml
 from .modele import (
+    BLOCS_GENERES,
+    DISPOSITIONS_FIGURES,
+    ROTATIONS_FIGURE,
     TYPES_LISTE,
     Bloc,
     Document,
+    Annotation,
     Etape,
+    Figure,
     Groupe,
     Revision,
     Section,
+    COULEUR_SCHEMA,
+    TYPE_BLOC_SCHEMA,
+    ElementSchema,
+    LiaisonSchema,
+    Schema,
     nom_pack_valide,
 )
 
@@ -93,10 +108,24 @@ ORDRE_RACINE = ("pack", "options", "metadonnees", "historique", "sections", "int
                 "etapes")
 ORDRE_REVISION = ("revision", "date", "auteur", "objet")
 ORDRE_SECTION = ("id", "titre", "blocs")
-ORDRE_ETAPE = ("id", "titre", "blocs", "figure")
+ORDRE_ETAPE = ("id", "titre", "blocs", "disposition_figures", "figure", "figures")
 ORDRE_GROUPE = ("groupe", "blocs", "etapes")
-ORDRE_BLOC = ("type", "liste", "texte")
-ORDRE_FIGURE = ("fichier", "titre")
+ORDRE_BLOC = ("type", "liste", "genere", "texte", "schema")
+ORDRE_FIGURE = ("fichier", "titre", "rotation", "recadrage", "annotations")
+ORDRE_ANNOTATION = ("forme", "points", "couleur", "epaisseur", "texte", "taille", "fond")
+# Schéma bloc (D68).
+ORDRE_SCHEMA = ("titre", "elements", "liaisons")
+ORDRE_ELEMENT_SCHEMA = ("id", "forme", "position", "taille", "texte", "couleur", "fond")
+ORDRE_LIAISON_SCHEMA = ("de", "vers", "couleur")
+#: Décimales des positions et tailles d'un élément de schéma (mm) : le
+#: dixième de millimètre suffit largement à l'impression.
+DECIMALES_SCHEMA = 1
+
+#: Décimales gardées pour un recadrage (D59) : 1/10 000 de l'image, bien en
+#: dessous du pixel pour une photo, et un fichier qui reste lisible.
+DECIMALES_RECADRAGE = 4
+#: Décimales d'une épaisseur ou d'une taille de texte d'annotation (D60).
+DECIMALES_EPAISSEUR = 5
 
 
 # ---------------------------------------------------------------------------
@@ -335,7 +364,7 @@ class _Synchronisation:
         if "groupe" not in noeud or not _egal(noeud["groupe"], groupe.titre):
             _placer(noeud, "groupe", groupe.titre, ORDRE_GROUPE)
         # Un nœud réutilisé qui aurait été une étape perd ses clés d'étape.
-        for cle in ("id", "titre", "figure"):
+        for cle in ("id", "titre", "disposition_figures", "figure", "figures"):
             if cle in noeud:
                 del noeud[cle]
         self._liste(noeud, "blocs", groupe.blocs, self._bloc, ORDRE_GROUPE)
@@ -349,22 +378,142 @@ class _Synchronisation:
         _scalaire(noeud, "titre", etape.titre, ORDRE_ETAPE)
         self._liste(noeud, "blocs", etape.blocs, self._bloc, ORDRE_ETAPE)
 
-        existante = noeud.get("figure")
-        if etape.figure is None:
-            # Une figure mal formée (« figure: images/a.jpg ») n'a pas été
-            # lue : elle n'est pas supprimée, l'utilisateur la corrigera.
-            if isinstance(existante, CommentedMap):
-                del noeud["figure"]
+        self._disposition(etape, noeud)
+        self._figures(etape, noeud)
+
+    def _disposition(self, etape: Etape, noeud: CommentedMap) -> None:
+        """Clé « disposition_figures: » (D58) : écrite si l'étape déroge au pack.
+
+        Retirée quand l'étape revient à la disposition du pack, sauf valeur non
+        comprise par le lecteur (conservée, et signalée).
+        """
+        if etape.disposition_figures:
+            _scalaire(noeud, "disposition_figures", etape.disposition_figures, ORDRE_ETAPE)
+        elif "disposition_figures" in noeud and \
+                str(noeud["disposition_figures"]).strip() in DISPOSITIONS_FIGURES:
+            del noeud["disposition_figures"]
+
+    def _figures(self, etape: Etape, noeud: CommentedMap) -> None:
+        """Figures d'une étape : ancienne forme « figure: » ou liste « figures: »."""
+        ancienne = noeud.get("figure")
+        # Cas 1 : le fichier a « figure: » et l'étape a toujours exactement
+        # cette figure-là (même nœud d'origine) → mise à jour sur place.
+        if (len(etape.figures) == 1 and isinstance(ancienne, CommentedMap)
+                and "figures" not in noeud
+                and self.source.noeuds.get(etape.figures[0].source) is ancienne):
+            self._figure(etape.figures[0], self._noeud_de(etape.figures[0]))
             return
-        if not isinstance(existante, CommentedMap):
-            existante = CommentedMap()
-            _placer(noeud, "figure", existante, ORDRE_ETAPE)
-        _scalaire(existante, "fichier", etape.figure.fichier, ORDRE_FIGURE)
-        _scalaire(existante, "titre", etape.figure.titre, ORDRE_FIGURE)
+        # Cas 2 : liste « figures: ». Une ancienne « figure: » bien formée
+        # disparaît (son nœud est réutilisé dans la liste si la figure est
+        # gardée) ; mal formée (non lue), elle est conservée pour être corrigée.
+        if isinstance(ancienne, CommentedMap):
+            del noeud["figure"]
+        self._liste(noeud, "figures", etape.figures, self._figure, ORDRE_ETAPE)
+        if isinstance(noeud.get("figures"), CommentedSeq) and not noeud["figures"]:
+            del noeud["figures"]  # plus de figure : pas de « figures: [] »
+
+    def _figure(self, figure: Figure, noeud: CommentedMap) -> None:
+        """Champs d'une figure, retouches comprises (D59).
+
+        « rotation: » et « recadrage: » ne sont écrits que s'ils servent
+        (rotation ≠ 0, recadrage présent) ; retirés sinon, sauf valeur non
+        comprise par le lecteur (conservée, et signalée).
+        """
+        _scalaire(noeud, "fichier", figure.fichier, ORDRE_FIGURE)
+        _scalaire(noeud, "titre", figure.titre, ORDRE_FIGURE)
+        if figure.rotation:
+            if noeud.get("rotation") != figure.rotation:
+                _placer(noeud, "rotation", figure.rotation, ORDRE_FIGURE)
+        elif noeud.get("rotation") in ROTATIONS_FIGURE:
+            del noeud["rotation"]
+        actuel = noeud.get("recadrage")
+        if figure.recadrage is not None:
+            valeurs = [round(v, DECIMALES_RECADRAGE) for v in figure.recadrage]
+            if not (isinstance(actuel, CommentedSeq) and list(actuel) == valeurs):
+                liste = CommentedSeq(valeurs)
+                liste.fa.set_flow_style()  # « [0.1, 0.05, 0.9, 0.95] » sur une ligne
+                _placer(noeud, "recadrage", liste, ORDRE_FIGURE)
+        elif isinstance(actuel, CommentedSeq) and _recadrage_lisible(actuel):
+            del noeud["recadrage"]
+        self._annotations(figure, noeud)
+
+    def _annotations(self, figure: Figure, noeud: CommentedMap) -> None:
+        """Liste « annotations: » (D60) : nœuds réutilisés, liste retirée si vide.
+
+        Une annotation mal formée (non lue) n'est pas dans le modèle : sa liste
+        est alors conservée telle quelle si le modèle n'a plus d'annotation,
+        pour ne rien détruire de ce que le lecteur n'a pas compris.
+        """
+        existante = noeud.get("annotations")
+        non_lues = []
+        if isinstance(existante, CommentedSeq):
+            connus = {id(n) for n in self.source.noeuds.values()}
+            non_lues = [element for element in existante if id(element) not in connus]
+        self._liste(noeud, "annotations", figure.annotations, self._annotation, ORDRE_FIGURE)
+        liste = noeud.get("annotations")
+        if non_lues and isinstance(liste, CommentedSeq):
+            # Annotations non comprises par le lecteur : remises en fin de liste
+            # (jamais détruites ; elles restent signalées).
+            for element in non_lues:
+                if all(element is not autre for autre in liste):
+                    liste.append(element)
+        elif non_lues:
+            noeud["annotations"] = CommentedSeq(non_lues)
+        if isinstance(noeud.get("annotations"), CommentedSeq) and not noeud["annotations"]:
+            del noeud["annotations"]
+
+    def _annotation(self, annotation: Annotation, noeud: CommentedMap) -> None:
+        """Champs d'une annotation ; épaisseur pour les formes, texte et taille
+        pour un texte (les champs sans objet sont retirés)."""
+        _scalaire(noeud, "forme", annotation.forme, ORDRE_ANNOTATION)
+        points = [[round(x, DECIMALES_RECADRAGE), round(y, DECIMALES_RECADRAGE)]
+                  for x, y in annotation.points]
+        actuels = noeud.get("points")
+        if not (isinstance(actuels, CommentedSeq)
+                and [list(p) for p in actuels] == points):
+            liste = CommentedSeq()
+            for x, y in points:
+                point = CommentedSeq([x, y])
+                point.fa.set_flow_style()
+                liste.append(point)
+            liste.fa.set_flow_style()  # « [[0.1, 0.2], [0.3, 0.4]] » sur une ligne
+            _placer(noeud, "points", liste, ORDRE_ANNOTATION)
+        _scalaire(noeud, "couleur", annotation.couleur, ORDRE_ANNOTATION)
+        est_texte = annotation.forme == "texte"
+        for cle, valeur, utile in (("epaisseur", annotation.epaisseur, not est_texte),
+                                   ("taille", annotation.taille, est_texte)):
+            if utile:
+                arrondie = round(valeur, DECIMALES_EPAISSEUR)
+                if noeud.get(cle) != arrondie:
+                    _placer(noeud, cle, arrondie, ORDRE_ANNOTATION)
+            elif cle in noeud:
+                del noeud[cle]
+        if est_texte:
+            _scalaire(noeud, "texte", annotation.texte, ORDRE_ANNOTATION)
+        elif "texte" in noeud:
+            del noeud["texte"]
+        # Fond (D62) : texte seulement ; clé retirée s'il n'y en a pas.
+        if est_texte and annotation.fond:
+            _scalaire(noeud, "fond", annotation.fond, ORDRE_ANNOTATION)
+        elif "fond" in noeud:
+            del noeud["fond"]
 
     def _bloc(self, bloc: Bloc, noeud: CommentedMap) -> None:
         """Type et texte d'un bloc ; texte réécrit seulement si son contenu a changé."""
+        if bloc.schema is not None:
+            # Schéma bloc (D68) : type réservé et clé « schema: » ; les clés
+            # sans objet laissées par une saisie à la main (signalées par le
+            # lecteur) ne sont pas détruites.
+            _scalaire(noeud, "type", TYPE_BLOC_SCHEMA, ORDRE_BLOC)
+            self._schema(bloc.schema, noeud)
+            return
         _scalaire(noeud, "type", bloc.type_bloc, ORDRE_BLOC)
+        # « genere: » (D67) : écrite pour un bloc produit par MOGen, retirée
+        # sinon (sauf valeur non comprise, conservée).
+        if bloc.genere:
+            _scalaire(noeud, "genere", bloc.genere, ORDRE_BLOC)
+        elif "genere" in noeud and str(noeud["genere"]).strip() in BLOCS_GENERES:
+            del noeud["genere"]
         # « liste: » (D36) : écrite si le bloc est une liste ; retirée sinon,
         # sauf valeur non comprise par le lecteur (conservée, et signalée).
         if bloc.liste:
@@ -380,10 +529,123 @@ class _Synchronisation:
         valeur = LiteralScalarString(texte) if "\n" in texte else texte
         _placer(noeud, "texte", valeur, ORDRE_BLOC)
 
+    # --- schéma bloc (D68) ----------------------------------------------------
+
+    def _schema(self, schema: Schema, noeud_bloc: CommentedMap) -> None:
+        """Clé « schema: » d'un bloc : titre, éléments, liaisons.
+
+        Chaque élément et chaque liaison garde son nœud (réécriture fidèle,
+        D26) ; ceux que le lecteur n'a pas compris restent dans le fichier
+        (``_liste_conservant``).
+        """
+        noeud = noeud_bloc.get("schema")
+        if not isinstance(noeud, CommentedMap):
+            noeud = CommentedMap()
+            _placer(noeud_bloc, "schema", noeud, ORDRE_BLOC)
+        if schema.titre:
+            _scalaire(noeud, "titre", schema.titre, ORDRE_SCHEMA)
+        elif "titre" in noeud:
+            del noeud["titre"]
+        self._liste_conservant(noeud, "elements", schema.elements, self._element_schema,
+                               ORDRE_SCHEMA)
+        self._liste_conservant(noeud, "liaisons", schema.liaisons, self._liaison_schema,
+                               ORDRE_SCHEMA)
+
+    def _liste_conservant(self, parent: CommentedMap, cle: str, elements: list,
+                          ecrire: Callable[[Any, CommentedMap], None],
+                          ordre: tuple[str, ...]) -> None:
+        """Comme ``_liste``, mais les éléments **non lus** (mal formés, absents
+        du modèle) sont remis en fin de liste au lieu d'être détruits ; une
+        liste devenue vide est retirée. Même règle que les annotations (D60)."""
+        existante = parent.get(cle)
+        non_lus = []
+        if isinstance(existante, CommentedSeq):
+            connus = {id(n) for n in self.source.noeuds.values()}
+            non_lus = [element for element in existante if id(element) not in connus]
+        self._liste(parent, cle, elements, ecrire, ordre)
+        liste = parent.get(cle)
+        if non_lus and isinstance(liste, CommentedSeq):
+            for element in non_lus:
+                if all(element is not autre for autre in liste):
+                    liste.append(element)
+        elif non_lus:
+            parent[cle] = CommentedSeq(non_lus)
+        if isinstance(parent.get(cle), CommentedSeq) and not parent[cle]:
+            del parent[cle]
+
+    def _element_schema(self, element: ElementSchema, noeud: CommentedMap) -> None:
+        """Champs d'un élément de schéma ; position et taille en listes sur une
+        ligne (« [10, 5] »), au dixième de millimètre."""
+        _scalaire(noeud, "id", element.identifiant, ORDRE_ELEMENT_SCHEMA)
+        _scalaire(noeud, "forme", element.forme, ORDRE_ELEMENT_SCHEMA)
+        for cle, valeurs in (("position", (element.x, element.y)),
+                             ("taille", (element.largeur, element.hauteur))):
+            _couple(noeud, cle, valeurs, ORDRE_ELEMENT_SCHEMA)
+        if element.texte:
+            valeur = (LiteralScalarString(element.texte) if "\n" in element.texte
+                      else element.texte)
+            if not _egal(noeud.get("texte"), element.texte):
+                _placer(noeud, "texte", valeur, ORDRE_ELEMENT_SCHEMA)
+        elif "texte" in noeud:
+            del noeud["texte"]
+        _couleur_schema(noeud, element.couleur, ORDRE_ELEMENT_SCHEMA)
+        # Fond : écrit dès qu'il y en a un ; absent = sans fond.
+        if element.fond:
+            _scalaire(noeud, "fond", element.fond, ORDRE_ELEMENT_SCHEMA)
+        elif "fond" in noeud:
+            del noeud["fond"]
+
+    def _liaison_schema(self, liaison: LiaisonSchema, noeud: CommentedMap) -> None:
+        """Champs d'une liaison de schéma."""
+        _scalaire(noeud, "de", liaison.de, ORDRE_LIAISON_SCHEMA)
+        _scalaire(noeud, "vers", liaison.vers, ORDRE_LIAISON_SCHEMA)
+        _couleur_schema(noeud, liaison.couleur, ORDRE_LIAISON_SCHEMA)
+
 
 # ---------------------------------------------------------------------------
 # Outils
 # ---------------------------------------------------------------------------
+
+def _nombre_schema(valeur: float) -> int | float:
+    """Nombre écrit pour un schéma : entier s'il l'est (« 10 » plutôt que
+    « 10.0 »), sinon arrondi au dixième."""
+    arrondi = round(float(valeur), DECIMALES_SCHEMA)
+    return int(arrondi) if arrondi.is_integer() else arrondi
+
+
+def _couleur_schema(noeud: CommentedMap, couleur: str, ordre: tuple[str, ...]) -> None:
+    """« couleur: » d'un élément ou d'une liaison de schéma (D68).
+
+    Absente du fichier = anthracite par défaut (``COULEUR_SCHEMA``, règle du
+    format) : la clé n'est donc ajoutée que pour une autre couleur, ce qui
+    laisse un fichier non modifié identique (D26). Présente, elle est tenue
+    à jour (code exact, comme D66).
+    """
+    if "couleur" not in noeud and couleur.upper() == COULEUR_SCHEMA:
+        return
+    _scalaire(noeud, "couleur", couleur, ordre)
+
+
+def _couple(noeud: CommentedMap, cle: str, valeurs: tuple[float, float],
+            ordre: tuple[str, ...]) -> None:
+    """Écrit « cle: [a, b] » sur une ligne, seulement si la valeur a changé."""
+    nouveaux = [_nombre_schema(v) for v in valeurs]
+    actuels = noeud.get(cle)
+    if isinstance(actuels, CommentedSeq) and list(actuels) == nouveaux:
+        return
+    liste = CommentedSeq(nouveaux)
+    liste.fa.set_flow_style()
+    _placer(noeud, cle, liste, ordre)
+
+def _recadrage_lisible(valeur: CommentedSeq) -> bool:
+    """Vrai si un « recadrage » du fichier a la forme comprise par le lecteur
+    (sinon il est conservé pour que l'utilisateur le corrige)."""
+    if len(valeur) != 4 or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) for v in valeur):
+        return False
+    gauche, haut, droite, bas = valeur
+    return 0 <= gauche < droite <= 1 and 0 <= haut < bas <= 1
+
 
 def _egal(valeur_yaml: Any, valeur_modele: Any) -> bool:
     """Compare une valeur de l'arbre YAML et une valeur du modèle.

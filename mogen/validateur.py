@@ -28,6 +28,9 @@ Contrôles (ARCHITECTURE.md §7.2)
   non vides.
 - Étapes : titre et au moins un bloc.
 - Blocs : type présent et autorisé, texte non vide.
+- Schémas blocs (D68) : au moins un élément ; identifiants uniques ;
+  liaisons entre éléments existants et distincts ; texte libre non vide ;
+  liaison en double (avertissement).
 - Références : étape visée existante. Référence vers un autre document
   (D50) : son existence dépend de la bibliothèque, contrôlée par
   ``bibliotheque.Bibliotheque.controler_references_documents`` ; ici,
@@ -54,8 +57,10 @@ import datetime
 from pathlib import Path
 
 from .erreurs import Cible, Diagnostics, Position
-from .modele import Bloc, Document, Etape, Groupe, Section, Segment, identifiant_etape_valide
+from .modele import (Bloc, Document, Etape, Figure, Groupe, Schema, Section, Segment,
+                     TYPE_BLOC_SCHEMA, identifiant_etape_valide)
 from .structure import STRUCTURE_PAR_DEFAUT, Structure
+from .traduction import N_, _, ngettext
 
 #: Extensions d'image acceptées dans un document Word (en minuscules).
 #: Choix restreint aux formats que Word insère sans conversion et que
@@ -63,8 +68,8 @@ from .structure import STRUCTURE_PAR_DEFAUT, Structure
 EXTENSIONS_IMAGES = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff")
 
 #: Rappel de la forme d'un identifiant, utilisé dans plusieurs messages.
-FORME_IDENTIFIANT = ("minuscules sans accent, chiffres et tirets, commençant par une "
-                     "lettre, 32 caractères au plus (ex. « demontage-carter »)")
+FORME_IDENTIFIANT = N_("minuscules sans accent, chiffres et tirets, commençant par une lettre, "
+                        "32 caractères au plus (ex. « demontage-carter »)")
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +179,7 @@ class _Controleur:
         self._controler_etapes()
         self._controler_groupes()
         self._controler_references()
+        self._controler_listes_references()
 
     # --- métadonnées ----------------------------------------------------------
 
@@ -185,33 +191,38 @@ class _Controleur:
             valeur = meta.valeurs.get(nom)
             if nom not in meta.valeurs:
                 self._erreur(
-                    f"métadonnée obligatoire absente : « {nom} ».", meta.position)
+                    _("métadonnée obligatoire absente : « {nom} ».").format(nom=nom), meta.position)
             elif valeur is None or str(valeur).strip() == "":
                 self._erreur(
-                    f"la métadonnée « {nom} » est vide.", meta.position_de(nom))
+                    _("la métadonnée « {nom} » est vide.").format(nom=nom), meta.position_de(nom))
 
         prevues = self.structure.metadonnees_prevues
         for nom in meta.valeurs:
             if nom not in prevues:
                 self._avertir(
-                    f"métadonnée « {nom} » non prévue par la structure "
-                    f"« {self.structure.nom} » (faute de frappe ?) ; champs prévus : "
-                    f"{', '.join(prevues)}.",
+                    _("métadonnée « {nom} » non prévue par la structure « {structure} » (faute de "
+                      "frappe ?) ; champs prévus : {prevues}.").format(
+                        nom=nom, structure=self.structure.nom, prevues=', '.join(prevues)),
                     meta.position_de(nom))
 
+        # Type du document (métadonnée « type ») : il choisit la structure
+        # dans un pack à plusieurs types (D57, pack.Pack.pour_document : type
+        # inconnu = erreur, ce message vient alors en plus). Dans un pack à un
+        # seul type, la structure est celle du pack quoi qu'il arrive : simple
+        # avertissement, comme avant D57.
         type_document = meta.type_document
         if type_document and type_document != self.structure.nom:
             self._avertir(
-                f"type de document « {type_document} » : aucune structure de ce nom "
-                f"n'est encore disponible, la structure « {self.structure.nom} » est "
-                "utilisée.",
+                _("type de document « {type_document} » : le pack ne prévoit pas ce type, les "
+                  "règles du type « {nom} » sont utilisées.").format(
+                    type_document=type_document, nom=self.structure.nom),
                 meta.position_de("type"))
 
         date = meta.valeurs.get("date")
         if date is not None and str(date).strip() and not isinstance(date, datetime.date):
             self._erreur(
-                f"date du document illisible « {date} » : utilisez le format "
-                "AAAA-MM-JJ (ex. 2026-10-27).",
+                _("date du document illisible « {date} » : utilisez le format AAAA-MM-JJ (ex. "
+                  "2026-10-27).").format(date=date),
                 meta.position_de("date"))
 
     # --- révisions ------------------------------------------------------------
@@ -244,39 +255,41 @@ class _Controleur:
             indice = revision.indice.strip()
 
             if not indice:
-                self._erreur("ligne d'historique sans indice de révision.", position)
+                self._erreur(_("ligne d'historique sans indice de révision."), position)
             elif not format_revision.est_valide(indice):
                 self._erreur(
-                    f"indice de révision « {indice} » : format attendu "
-                    f"{format_revision.description}.", position)
+                    _("indice de révision « {indice} » : format attendu {description}.").format(
+                        indice=indice, description=format_revision.description), position)
             else:
                 if indice in vus:
                     self._erreur(
-                        f"révision « {indice} » en double dans l'historique "
-                        f"(déjà présente ligne {vus[indice]}).", position)
+                        _("révision « {indice} » en double dans l'historique (déjà présente "
+                          "ligne {ligne}).").format(indice=indice, ligne=vus[indice]), position)
                 else:
                     vus[indice] = position.ligne or 0
                     rang = format_revision.rang(indice)
                     if rang_precedent is not None and rang <= rang_precedent:
                         self._erreur(
-                            f"révision « {indice} » hors ordre : l'historique doit aller "
-                            "de la plus ancienne à la plus récente.", position)
+                            _("révision « {indice} » hors ordre : l'historique doit aller de la "
+                              "plus ancienne à la plus récente.").format(indice=indice), position)
                     rang_precedent = rang
 
             if revision.date is None:
                 self._erreur(
-                    f"révision « {indice or '?'} » sans date.", position)
+                    _("révision « {indice} » sans date.").format(indice=indice or '?'), position)
             else:
                 if date_precedente is not None and revision.date < date_precedente:
                     self._erreur(
-                        f"révision « {indice or '?'} » datée du {revision.date}, avant la "
-                        f"révision précédente ({date_precedente}).", position)
+                        _("révision « {indice} » datée du {date}, avant la révision précédente "
+                          "({date_precedente}).").format(
+                            indice=indice or '?', date=revision.date, date_precedente=date_precedente), position)
                 date_precedente = revision.date
 
-            for champ, valeur in (("auteur", revision.auteur), ("objet", revision.objet)):
+            # Un message entier par champ (D72 : pas de mot inséré dans la phrase).
+            for valeur, message in ((revision.auteur, N_("révision « {indice} » sans auteur.")),
+                                    (revision.objet, N_("révision « {indice} » sans objet."))):
                 if not valeur.strip():
-                    self._erreur(
-                        f"révision « {indice or '?'} » sans {champ}.", position)
+                    self._erreur(_(message).format(indice=indice or '?'), position)
 
         # Révision courante (règle 4). Absente des métadonnées : déjà signalé.
         self.cible = Cible(("metadonnees",))
@@ -287,31 +300,57 @@ class _Controleur:
         position_courante = meta.position_de("revision")
         if not format_revision.est_valide(courante):
             self._erreur(
-                f"révision courante « {courante} » : format attendu "
-                f"{format_revision.description}.", position_courante)
+                _("révision courante « {courante} » : format attendu {description}.").format(
+                    courante=courante, description=format_revision.description), position_courante)
         if not historique:
             self._erreur(
-                "historique vide : la révision courante doit y figurer avec sa date, "
-                "son auteur et son objet.", position_courante)
+                _("historique vide : la révision courante doit y figurer avec sa date, son "
+                  "auteur et son objet."), position_courante)
             return
         derniere = historique[-1]
         if courante not in (r.indice.strip() for r in historique):
             self._erreur(
-                f"la révision courante « {courante} » ne figure pas dans l'historique.",
+                _("la révision courante « {courante} » ne figure pas dans l'historique.").format(
+                    courante=courante),
                 position_courante)
         elif derniere.indice.strip() != courante:
             self._erreur(
-                f"la révision courante « {courante} » n'est pas la dernière de "
-                f"l'historique (dernière : « {derniere.indice} »).", position_courante)
+                _("la révision courante « {courante} » n'est pas la dernière de l'historique "
+                  "(dernière : « {indice} »).").format(courante=courante, indice=derniere.indice), position_courante)
 
         # Règle 5.
         date = meta.valeurs.get("date")
         if isinstance(date, datetime.date) and derniere.date is not None and date != derniere.date:
             self._avertir(
-                f"date du document ({date}) différente de celle de la dernière révision "
-                f"({derniere.date}).", meta.position_de("date"))
+                _("date du document ({date}) différente de celle de la dernière révision "
+                  "({date_revision}).").format(date=date, date_revision=derniere.date), meta.position_de("date"))
 
     # --- sections ------------------------------------------------------------
+
+    def _controler_listes_references(self) -> None:
+        """Liste des documents de référence (D67) : avertit si elle n'est plus à
+        jour (document cité ajouté ou retiré depuis la dernière mise à jour)."""
+        from .liste_references import GENERE_REFERENCES, ecarts
+        for rang_section, section in enumerate(self.document.sections):
+            for rang_bloc, bloc in enumerate(section.blocs):
+                if bloc.genere != GENERE_REFERENCES:
+                    continue
+                # Cible : le bloc de liste (diagnostic cliquable dans l'éditeur).
+                self.cible = Cible(("section", rang_section), rang_bloc)
+                manquants, en_trop = ecarts(self.document, bloc)
+                if not (manquants or en_trop):
+                    continue
+                details = []
+                if manquants:
+                    details.append(_("à ajouter : {manquants}").format(
+                                       manquants=', '.join(manquants)))
+                if en_trop:
+                    details.append(_("plus cités : {en_trop}").format(en_trop=', '.join(en_trop)))
+                self._avertir(
+                    _("la liste des documents de référence n'est plus à jour ({details}) — "
+                      "bouton « Mettre à jour la liste des documents de référence » de la "
+                      "section.").format(details=_(" ; ").join(details)), bloc.position)
+        self.cible = None
 
     def _controler_sections(self) -> None:
         """Sections connues, uniques, non vides ; obligatoires présentes."""
@@ -323,18 +362,19 @@ class _Controleur:
             if self._controler_identifiant(identifiant, "section", section.position):
                 if identifiant in vues:
                     self._erreur(
-                        f"section « {identifiant} » en double (déjà présente ligne "
-                        f"{vues[identifiant]}).", section.position)
+                        _("section « {identifiant} » en double (déjà présente ligne {ligne}).").format(
+                            identifiant=identifiant, ligne=vues[identifiant]), section.position)
                 else:
                     vues[identifiant] = section.position.ligne or 0
                 if self.structure.section(identifiant) is None:
                     self._erreur(
-                        f"section « {identifiant} » inconnue de la structure "
-                        f"« {self.structure.nom} » ; sections possibles : "
-                        f"{', '.join(connues) or '(aucune)'}.", section.position)
+                        _("section « {identifiant} » inconnue de la structure « {nom} » ; "
+                          "sections possibles : {connues}.").format(
+                            identifiant=identifiant, nom=self.structure.nom, connues=', '.join(connues) or '(aucune)'), section.position)
             if not section.blocs:
                 self._erreur(
-                    f"la section « {identifiant or '?'} » ne contient aucun bloc.",
+                    _("la section « {identifiant} » ne contient aucun bloc.").format(
+                        identifiant=identifiant or '?'),
                     section.position)
             self._controler_blocs(section)
 
@@ -342,8 +382,8 @@ class _Controleur:
         for definition in self.structure.sections:
             if definition.obligatoire and definition.identifiant not in vues:
                 self._erreur(
-                    f"section obligatoire absente : « {definition.identifiant} » "
-                    f"({definition.titre_defaut}).", self.position_document)
+                    _("section obligatoire absente : « {identifiant} » ({titre_defaut}).").format(
+                        identifiant=definition.identifiant, titre_defaut=definition.titre_defaut), self.position_document)
 
     # --- étapes ----------------------------------------------------------------
 
@@ -351,30 +391,30 @@ class _Controleur:
         """Identifiants, titres, blocs et figures des étapes."""
         self.cible = None
         if not self.document.etapes:
-            self._erreur("le document ne contient aucune étape.",
+            self._erreur(_("le document ne contient aucune étape."),
                                     self.position_document)
         vues: dict[str, int] = {}
         for numero, etape in enumerate(self.document.etapes, start=1):
             self.cible = Cible(("etape", numero - 1))
-            nom = f"l'étape {numero}"
+            nom = _("l'étape {numero}").format(numero=numero)
             identifiant = etape.identifiant
-            if self._controler_identifiant(identifiant, "étape", etape.position):
+            if self._controler_identifiant(identifiant, "etape", etape.position):
                 if identifiant in vues:
                     self._erreur(
-                        f"identifiant « {identifiant} » en double ({nom} ; déjà utilisé "
-                        f"ligne {vues[identifiant]}) : les références ne sauraient pas "
-                        "quelle étape viser.", etape.position)
+                        _("identifiant « {identifiant} » en double ({nom} ; déjà utilisé ligne "
+                          "{ligne}) : les références ne sauraient pas quelle étape viser.").format(
+                            identifiant=identifiant, nom=nom, ligne=vues[identifiant]), etape.position)
                 else:
                     vues[identifiant] = etape.position.ligne or 0
             # Titre obligatoire, sauf option du document (D39) : l'étape est
             # alors titrée « Étape n » au rendu.
             if not etape.titre.strip() and not self.document.titres_etapes_facultatifs:
-                self._erreur(f"{nom} n'a pas de titre (ou cochez « Titres d'étape "
-                             "facultatifs » dans les métadonnées).", etape.position)
+                self._erreur(_("{nom} n'a pas de titre (ou cochez « Titres d'étape facultatifs » "
+                               "dans les métadonnées).").format(nom=nom), etape.position)
             if not etape.blocs:
-                self._erreur(f"{nom} ne contient aucun bloc.", etape.position)
+                self._erreur(_("{nom} ne contient aucun bloc.").format(nom=nom), etape.position)
             self._controler_blocs(etape)
-            self._controler_figure(etape, nom)
+            self._controler_figures(etape, nom)
             self._controler_rangement(etape, nom)
 
     def _controler_rangement(self, etape: Etape, nom: str) -> None:
@@ -389,8 +429,9 @@ class _Controleur:
         parents = self.document.groupes_parents(etape)
         if not parents or parents[-1].niveau < len(niveaux):
             attendu = niveaux[-1].nom.lower()
-            self._erreur(f"{nom} est hors {attendu} : le pack « {self.structure.nom} » "
-                         f"demande de ranger chaque étape dans un {attendu}.", etape.position)
+            self._erreur(_("{nom} est hors {attendu} : le pack « {structure} » demande de ranger "
+                           "chaque étape dans un {attendu}.").format(
+                             nom=nom, attendu=attendu, structure=self.structure.nom), etape.position)
 
     # --- introduction de la partie opératoire (D38) ---------------------------------
 
@@ -412,49 +453,64 @@ class _Controleur:
             self.cible = Cible(("groupe", indice))
             nom = f"{structure.nom_niveau(groupe.niveau)} {numeros.get(id(groupe), '?')}"
             if not structure.niveaux:
-                self._erreur(f"le pack « {structure.nom} » ne prévoit pas de groupes "
-                             f"(chapitres…) : « {groupe.titre} » ne peut pas être rendu ; "
-                             "supprimez le groupe ou choisissez un pack qui en prévoit.",
+                self._erreur(_("le pack « {nom} » ne prévoit pas de groupes (chapitres…) : « "
+                               "{titre} » ne peut pas être rendu ; supprimez le groupe ou "
+                               "choisissez un pack qui en prévoit.").format(
+                                 nom=structure.nom, titre=groupe.titre),
                              groupe.position)
                 continue
             if groupe.niveau > len(structure.niveaux):
-                self._erreur(f"groupe de niveau {groupe.niveau} « {groupe.titre} » : le pack "
-                             f"« {structure.nom} » ne prévoit que {len(structure.niveaux)} "
-                             "niveau(x).", groupe.position)
+                nombre = len(structure.niveaux)
+                self._erreur(ngettext("groupe de niveau {niveau} « {titre} » : le pack « {nom} » "
+                                      "ne prévoit que {n} niveau.",
+                                      "groupe de niveau {niveau} « {titre} » : le pack « {nom} » "
+                                      "ne prévoit que {n} niveaux.", nombre).format(
+                                 niveau=groupe.niveau, titre=groupe.titre, nom=structure.nom,
+                                 n=nombre), groupe.position)
             elif groupe.niveau > 1 and not self.document.groupes_parents(groupe):
-                self._erreur(f"{nom} n'est dans aucun "
-                             f"{structure.nom_niveau(groupe.niveau - 1).lower()}.",
+                self._erreur(_("{nom} n'est dans aucun {parent}.").format(
+                                 nom=nom, parent=structure.nom_niveau(groupe.niveau - 1).lower()),
                              groupe.position)
             if not groupe.titre.strip():
-                self._erreur(f"{nom} n'a pas de titre.", groupe.position)
+                self._erreur(_("{nom} n'a pas de titre.").format(nom=nom), groupe.position)
             debut, fin = self.document.etendue_groupe(groupe)
             contenu = self.document.operatoire[debut + 1:fin]
             if not contenu and not groupe.blocs:
-                self._avertir(f"{nom} « {groupe.titre} » est vide.", groupe.position)
+                self._avertir(_("{nom} « {titre} » est vide.").format(nom=nom, titre=groupe.titre), groupe.position)
             if structure.numerotation == "par_niveau":
                 directes = [e for e in contenu if isinstance(e, Etape)
                             and self.document.groupes_parents(e)[-1] is groupe]
                 if directes and any(isinstance(e, Groupe) for e in contenu):
                     self._avertir(
-                        f"{nom} contient à la fois des étapes et des sous-groupes : en "
-                        "numérotation « par_niveau », une étape et un sous-groupe peuvent "
-                        "porter le même numéro (1.1) ; rangez les étapes dans les "
-                        "sous-groupes.", groupe.position)
+                        _("{nom} contient à la fois des étapes et des sous-groupes : en "
+                          "numérotation « par_niveau », une étape et un sous-groupe peuvent "
+                          "porter le même numéro (1.1) ; rangez les étapes dans les sous-groupes.").format(
+                            nom=nom), groupe.position)
             self._controler_blocs(groupe)
         self.cible = None
 
     def _controler_identifiant(self, identifiant: str, nature: str,
                                position: Position) -> bool:
-        """Contrôle la présence et la forme d'un identifiant ; vrai s'il est correct."""
+        """Contrôle la présence et la forme d'un identifiant ; vrai s'il est correct.
+
+        ``nature`` : « etape » ou « section ». Un message complet par nature
+        (D72) : l'accord et l'élision (« d'étape », « de section ») ne se
+        traduisent pas par morceaux.
+        """
+        forme = _(FORME_IDENTIFIANT)
         if not identifiant:
-            self._erreur(
-                f"{nature} sans identifiant : ajoutez « id: … » ({FORME_IDENTIFIANT}).",
-                position)
+            if nature == "section":
+                message = _("section sans identifiant : ajoutez « id: … » ({forme}).")
+            else:
+                message = _("étape sans identifiant : ajoutez « id: … » ({forme}).")
+            self._erreur(message.format(forme=forme), position)
             return False
         if not identifiant_etape_valide(identifiant):
-            self._erreur(
-                f"identifiant de {nature} « {identifiant} » mal formé : "
-                f"{FORME_IDENTIFIANT}.", position)
+            if nature == "section":
+                message = _("identifiant de section « {identifiant} » mal formé : {forme}.")
+            else:
+                message = _("identifiant d'étape « {identifiant} » mal formé : {forme}.")
+            self._erreur(message.format(identifiant=identifiant, forme=forme), position)
             return False
         return True
 
@@ -472,16 +528,21 @@ class _Controleur:
 
     def _controler_bloc(self, bloc: Bloc) -> None:
         """Type présent et autorisé, texte non vide."""
+        if bloc.schema is not None or bloc.type_bloc == TYPE_BLOC_SCHEMA:
+            # Schéma bloc (D68) : type réservé, pas de texte.
+            self._controler_schema(bloc.schema or Schema(), bloc)
+            return
         if not bloc.type_bloc.strip():
             self._erreur(
-                f"bloc sans type ; types possibles : {', '.join(self.structure.types_blocs)}.",
+                _("bloc sans type ; types possibles : {types_blocs}.").format(
+                    types_blocs=', '.join(self.structure.types_blocs)),
                 bloc.position)
         elif bloc.type_bloc not in self.structure.types_blocs:
             self._erreur(
-                f"type de bloc « {bloc.type_bloc} » inconnu ; types possibles : "
-                f"{', '.join(self.structure.types_blocs)}.", bloc.position)
+                _("type de bloc « {type_bloc} » inconnu ; types possibles : {types_blocs}.").format(
+                    type_bloc=bloc.type_bloc, types_blocs=', '.join(self.structure.types_blocs)), bloc.position)
         if bloc.est_vide:
-            self._erreur("bloc vide : ajoutez un texte ou supprimez le bloc.",
+            self._erreur(_("bloc vide : ajoutez un texte ou supprimez le bloc."),
                                     bloc.position)
         elif bloc.liste:
             # Une ligne vide dans une liste donnerait une puce (ou un numéro)
@@ -489,46 +550,105 @@ class _Controleur:
             vides = sum(1 for ligne in bloc.lignes() if _ligne_vide(ligne))
             if vides:
                 self._avertir(
-                    f"{vides} ligne(s) vide(s) dans une liste : elles sont ignorées dans "
-                    "le document (une ligne = un élément de liste).", bloc.position)
+                    ngettext("{n} ligne vide dans une liste : elle est ignorée dans le "
+                             "document (une ligne = un élément de liste).",
+                             "{n} lignes vides dans une liste : elles sont ignorées dans le "
+                             "document (une ligne = un élément de liste).", vides).format(n=vides),
+                    bloc.position)
+
+    def _controler_schema(self, schema: Schema, bloc: Bloc) -> None:
+        """Règles d'un schéma bloc (D68).
+
+        Erreurs : schéma sans élément (rien à dessiner), identifiant en
+        double (une liaison ne saurait pas quel élément viser), liaison vers
+        un élément absent ou vers son propre départ, texte libre vide
+        (élément invisible). Avertissement : deux liaisons identiques (la
+        seconde est dessinée sur la première, sans effet visible).
+        """
+        if not schema.elements:
+            self._erreur(_("schéma vide : ajoutez au moins un élément, ou supprimez le bloc."),
+                         bloc.position)
+            return
+        vus: set[str] = set()
+        for element in schema.elements:
+            if element.identifiant in vus:
+                self._erreur(_("schéma : identifiant d'élément « {identifiant} » en double.").format(
+                                 identifiant=element.identifiant), element.position)
+            vus.add(element.identifiant)
+            if element.forme == "texte" and not element.texte.strip():
+                self._erreur(_("schéma : texte libre vide (élément invisible) ; écrivez un texte "
+                               "ou supprimez l'élément."), element.position)
+        liaisons: set[tuple[str, str]] = set()
+        for liaison in schema.liaisons:
+            for bout in (liaison.de, liaison.vers):
+                if bout not in vus:
+                    self._erreur(_("schéma : la liaison vise l'élément « {bout} », absent du "
+                                   "schéma.").format(bout=bout), liaison.position)
+            if liaison.de == liaison.vers:
+                self._erreur(_("schéma : la liaison relie l'élément « {de} » à lui-même.").format(
+                                 de=liaison.de), liaison.position)
+            if (liaison.de, liaison.vers) in liaisons:
+                self._avertir(_("schéma : liaison « {de} » → « {vers} » en double.").format(
+                                  de=liaison.de, vers=liaison.vers), liaison.position)
+            liaisons.add((liaison.de, liaison.vers))
 
     # --- figures ----------------------------------------------------------------
 
-    def _controler_figure(self, etape: Etape, nom: str) -> None:
-        """Fichier, format, emplacement et titre de la figure d'une étape."""
-        figure = etape.figure
-        if figure is None:
-            return
+    def _controler_figures(self, etape: Etape, nom: str) -> None:
+        """Contrôle chaque figure d'une étape (D58).
+
+        Désignation dans les messages : « la figure de l'étape x » quand
+        l'étape n'en a qu'une (messages d'avant D58 inchangés), « la figure 2
+        de l'étape x » sinon.
+        """
+        plusieurs = len(etape.figures) > 1
+        for rang, figure in enumerate(etape.figures, start=1):
+            designation = _("la figure {rang} de {nom}").format(rang=rang, nom=nom) if plusieurs else _("la figure de {nom}").format(
+                                                                             nom=nom)
+            self._controler_figure(figure, designation)
+
+    def _controler_figure(self, figure: Figure, designation: str) -> None:
+        """Fichier, format, emplacement et titre d'une figure.
+
+        Paramètres :
+            figure      : figure à contrôler.
+            designation : « la figure de l'étape x » (ou « la figure 2 de… »),
+                          début des messages.
+        """
         position = figure.position
         if not figure.titre.strip():
-            self._erreur(f"la figure de {nom} n'a pas de titre.", position)
+            self._erreur(_("{designation} n'a pas de titre.").format(designation=designation), position)
 
         fichier = figure.fichier.strip()
         if not fichier:
-            self._erreur(f"la figure de {nom} n'indique pas de fichier.", position)
+            self._erreur(_("{designation} n'indique pas de fichier.").format(
+                             designation=designation), position)
             return
 
         chemin_ecrit = Path(fichier)
         if chemin_ecrit.suffix.lower() not in EXTENSIONS_IMAGES:
             self._erreur(
-                f"format d'image non accepté « {chemin_ecrit.suffix or '(sans extension)'} » "
-                f"pour la figure de {nom} ; formats acceptés : "
-                f"{', '.join(EXTENSIONS_IMAGES)}.", position)
+                _("format d'image non accepté « {extension} » pour {designation} ; formats "
+                  "acceptés : {formats}.").format(
+                    extension=chemin_ecrit.suffix or _("(sans extension)"),
+                    designation=designation, formats=", ".join(EXTENSIONS_IMAGES)), position)
 
         # Règle D16 : les images doivent rester dans le dossier du document,
         # sinon le dossier ne peut plus être déplacé ou versionné seul.
         if chemin_ecrit.is_absolute() or fichier.startswith(("\\", "/")) or ":" in fichier:
             self._avertir(
-                f"la figure de {nom} utilise un chemin absolu : placez l'image dans le "
-                "dossier du document (ex. « images/… ») pour qu'il reste déplaçable.",
+                _("{designation} utilise un chemin absolu : placez l'image dans le dossier du "
+                  "document (ex. « images/… ») pour qu'il reste déplaçable.").format(
+                    designation=designation),
                 position)
         elif self.document.dossier is not None:
             dossier = self.document.dossier.resolve()
             cible = (dossier / chemin_ecrit).resolve()
             if not cible.is_relative_to(dossier):
                 self._avertir(
-                    f"l'image de la figure de {nom} est hors du dossier du document : "
-                    "copiez-la dans son dossier « images » pour qu'il reste déplaçable.",
+                    _("l'image de {designation} est hors du dossier du document : copiez-la dans "
+                      "son dossier « images » pour qu'il reste déplaçable.").format(
+                        designation=designation),
                     position)
 
         # Existence : seulement si le dossier du document est connu (document
@@ -537,8 +657,8 @@ class _Controleur:
             chemin = self.document.chemin_figure(figure)
             if not chemin.is_file():
                 self._erreur(
-                    f"image introuvable pour la figure de {nom} : « {fichier} » "
-                    "(chemin relatif au dossier du document).", position)
+                    _("image introuvable pour {designation} : « {fichier} » (chemin relatif au "
+                      "dossier du document).").format(designation=designation, fichier=fichier), position)
 
     # --- références ------------------------------------------------------------
 
@@ -555,12 +675,12 @@ class _Controleur:
                         # (``Bibliotheque.controler_references_documents``).
                         if reference.etape:
                             self._avertir(
-                                f"référence « {reference.document}#{reference.etape} » : "
-                                "une référence vise un document entier, la partie "
-                                f"« #{reference.etape} » est ignorée (seule la référence "
-                                f"{reference.document} est écrite dans le Word).",
+                                _("référence « {document}#{etape} » : une référence vise un "
+                                  "document entier, la partie « #{etape} » est ignorée (seule la "
+                                  "référence {document} est écrite dans le Word).").format(
+                                    document=reference.document, etape=reference.etape),
                                 reference.position)
                     elif reference.etape not in identifiants:
                         self._erreur(
-                            f"référence vers l'étape « {reference.etape} », qui n'existe "
-                            "pas dans ce document.", reference.position)
+                            _("référence vers l'étape « {etape} », qui n'existe pas dans ce "
+                              "document.").format(etape=reference.etape), reference.position)

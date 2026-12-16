@@ -30,6 +30,10 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -55,7 +59,7 @@ from .exemples_mogen import (  # noqa: E402
 )
 
 APPLICATION = QApplication.instance() or QApplication([])
-PACK_EXEMPLE = DOSSIER_PRINCIPAL / "packs" / "exemple"
+PACK_EXEMPLE = DOSSIER_PACKS_TEST / "exemple"
 
 #: Texte de l'exemple PRO-012 remplacé par les tests (étape 2, premier bloc).
 RENVOI_INTERNE = "voir [[etape:consignation]]."
@@ -214,7 +218,7 @@ class TestRenduWord(unittest.TestCase):
 class TestLigneDeCommande(BaseBibliotheque):
 
     def lancer(self, *arguments) -> tuple[int, str]:
-        configuration = Configuration(dossier_packs=DOSSIER_PRINCIPAL / "packs",
+        configuration = Configuration(dossier_packs=DOSSIER_PACKS_TEST,
                                       pack_defaut="exemple", dossier_bibliotheque=self.dossier)
         sortie = io.StringIO()
         with mock.patch.object(cli, "charger_configuration", return_value=configuration), \

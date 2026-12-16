@@ -5,8 +5,16 @@
 # modele.docx (styles Word, textes des titres, figures).
 # Référence complète : ARCHITECTURE.md, section 6.
 
+# Ce pack contient deux types de document (D57) :
+#   - structure.yaml           : type par défaut, « mode-operatoire » (ce fichier) ;
+#   - structure-procedure.yaml : type « procedure » (fichier complet, à côté).
+# Un seul modele.docx sert aux deux : la charte reste à un seul endroit.
+# Exemples livrés : exemples\EXP001_… (mode opératoire), EXP002_… (procédure).
+
 # Nom du type de document : comparé à la métadonnée « type » des documents.
 nom: mode-operatoire
+# Nom affiché du type (éditeur, champ {{ libelle_type }} de la page de garde).
+libelle: Mode opératoire
 
 metadonnees:
   # Champs qui doivent être présents et remplis dans chaque document.
@@ -29,18 +37,30 @@ sections:
     titre: Équipements de protection individuelle
   - id: prerequis
     titre: Prérequis
+  # « references: true » : section des documents de référence ; l'éditeur y
+  # propose le bouton « + Liste des documents de référence » (liste à puces de
+  # tous les documents cités, sur deux colonnes dans le Word). Une seule
+  # section par type de document devrait porter cette clé.
+  - id: documents-reference
+    titre: Documents de référence
+    references: true
 
-# Découpage de la partie opératoire (facultatif) : groupes d'étapes au-dessus
-# des étapes, jusqu'à 2 niveaux (ex. Partie › Chapitre). Absent : étapes à
-# plat, comme dans ce pack. Exemple avec des chapitres :
-#
-# operatoire:
-#   niveaux:                       # du plus haut au plus bas
-#     - nom: Chapitre              # nom affiché dans l'éditeur et les messages
-#       format_titre: "{numero}. {titre}"
-#       style_titre: Titre 2       # (passer alors style_titre_etape à Titre 3)
-#   etapes_hors_groupe: false      # true : une étape peut rester hors chapitre
-#   numerotation: continue         # continue : 1, 2, 3… ; par_niveau : 1.1, 1.2, 2.1…
+# Découpage de la partie opératoire (facultatif, D37) : groupes d'étapes
+# au-dessus des étapes, jusqu'à 2 niveaux (ex. Partie › Chapitre). Ici, un
+# niveau « Chapitre ». Le pack ne fixe que la façon de découper : le nombre de
+# chapitres et leurs titres se décident document par document, dans l'éditeur
+# (« + Chapitre »).
+operatoire:
+  niveaux:                       # du plus haut au plus bas
+    - nom: Chapitre              # nom affiché dans l'éditeur et les messages
+      format_titre: "{numero}. {titre}"
+      style_titre: Titre 2       # les étapes passent alors en Titre 3 (rendu, plus bas)
+  # true : une étape peut rester hors chapitre (placée avant le premier
+  # chapitre) ; un document sans chapitre reste donc valable.
+  etapes_hors_groupe: true
+  # continue : étapes numérotées 1, 2, 3… dans tout le document ;
+  # par_niveau : 1.1, 1.2, 2.1… (voir structure-procedure.yaml).
+  numerotation: continue
 
 # Types de blocs : un style de paragraphe du modèle Word chacun.
 # L'apparence (encadré, couleur, retrait) se règle dans le style, dans Word.
@@ -65,7 +85,7 @@ rendu:
   # (Titre 1 = Heading 1, Légende = Caption).
   style_titre_section: Titre 1
   style_titre_partie_etapes: Titre 1
-  style_titre_etape: Titre 2
+  style_titre_etape: Titre 3       # sous les chapitres (Titre 2)
   # {numero} : numéro de l'étape ; {titre} : son titre.
   format_titre_etape: "Étape {numero} – {titre}"
   # Étape sans titre (option « Titres d'étape facultatifs » du document).
@@ -83,10 +103,50 @@ rendu:
   # Références à un autre document ([[doc:DOC012]], D50) : style de
   # **caractère** du modèle Word appliqué à la référence citée.
   style_reference_document: MOGen Référence
+  # Palette de couleurs, commune au texte des blocs (bouton « A ») et aux
+  # annotations des figures : couleurs de la charte, puis couleurs vives de
+  # toutes les teintes, pour repérer un élément par sa couleur dans tout le
+  # document. 1 à 32 couleurs « #RRGGBB » entre guillemets ; une autre
+  # couleur reste possible dans l'éditeur (« Autre… »).
+  palette:
+    - "#0E7C86"   # sarcelle
+    - "#263238"   # anthracite
+    - "#6B7280"   # gris
+    - "#FFFFFF"   # blanc
+    - "#E53935"   # rouge
+    - "#B71C1C"   # cramoisi
+    - "#EC407A"   # rose
+    - "#D500F9"   # magenta
+    - "#8E24AA"   # violet
+    - "#3949AB"   # indigo
+    - "#1E88E5"   # bleu
+    - "#29B6F6"   # bleu ciel
+    - "#00ACC1"   # cyan
+    - "#00BFA5"   # turquoise
+    - "#43A047"   # vert
+    - "#00C853"   # vert vif
+    - "#7CB342"   # vert anis
+    - "#827717"   # olive
+    - "#FDD835"   # jaune
+    - "#FFB300"   # ambre
+    - "#FB8C00"   # orange vif
+    - "#6D4C41"   # brun
   figure:
-    # dessous : figure sous le texte de l'étape ;
-    # cote    : texte à gauche, figure à droite.
+    # dessous : figures sous le texte de l'étape ;
+    # cote    : texte à gauche, figures (empilées) à droite.
+    # Disposition par défaut : chaque étape peut choisir la sienne dans
+    # l'éditeur (liste « Disposition » des figures, D58).
     disposition: dessous
+    # Disposition « dessous », étape à plusieurs figures : nombre de figures
+    # côte à côte sur une rangée (1 à 4) ; une figure seule n'est pas concernée.
+    par_rangee: 2
+    # Points par pouce des images dans le Word, à leur taille imprimée : une
+    # photo plus fine est réduite à la génération (l'original reste intact
+    # dans le .mogen). 0 = jamais réduite ; sinon 72 à 600.
+    resolution: 200
+    # Police du texte des annotations (formes, flèches, textes dessinés sur les
+    # figures dans l'éditeur), fichier placé dans le dossier du pack.
+    police: polices/DejaVuSans-Bold.ttf
     # Taille maximale : fraction de la largeur de texte (ou de la colonne
     # de la figure en disposition « cote ») et de la hauteur de texte.
     largeur_max: 0.8

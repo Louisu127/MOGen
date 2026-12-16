@@ -114,20 +114,29 @@ import copy
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QT_TRANSLATE_NOOP,
+    QCoreApplication,
+    QFileSystemWatcher,
+    QPoint,
+    QSize,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QLabel,
     QListWidget,
     QListWidgetItem,
     QMenu,
     QMessageBox,
     QSplitter,
-    QStyle,
     QToolBar,
+    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
+    QTreeWidgetItemIterator,
     QVBoxLayout,
     QWidget,
 )
@@ -140,9 +149,10 @@ from ..archive import Session
 from ..bibliotheque import Bibliotheque
 from ..lecteur import SourceYaml, lire_fichier, lire_texte
 from ..modele import Document, Etape, Groupe
-from ..pack import CataloguePacks, Pack
+from ..pack import CataloguePacks, Pack, TypeInconnu
 from ..structure import Structure
 from ..validateur import valider
+from .icones import icone
 from .localisation import Cle, Localisation, description_cible, element_de_cle, localiser
 from .panneaux import (
     PanneauAccueil,
@@ -158,6 +168,19 @@ ROLE_CLE = Qt.ItemDataRole.UserRole
 ROLE_DIAGNOSTIC = Qt.ItemDataRole.UserRole
 #: Rôle Qt qui marque la ligne « Étapes » (racine de la partie opératoire).
 ROLE_RACINE_ETAPES = Qt.ItemDataRole.UserRole + 1
+
+#: Icône de chaque sorte de ligne de l'arbre (D70) : sorte de clé →
+#: (nom d'icône, rôle). Les chapitres et les deux titres de groupe
+#: (« Sections », « Étapes ») sont en couleur d'identité : ils structurent
+#: l'arbre ; le reste en trait ordinaire.
+ICONES_ARBRE = {
+    "metadonnees": ("metadonnees", "normal"),
+    "historique": ("historique", "normal"),
+    "section": ("section", "normal"),
+    "introduction": ("introduction", "normal"),
+    "groupe": ("chapitre", "accent"),
+    "etape": ("etape", "normal"),
+}
 
 #: Délai avant de relire un fichier modifié (ms), le temps que l'autre
 #: programme ait fini d'écrire.
@@ -188,6 +211,22 @@ def cle_fichier(chemin: Path) -> str:
 # ---------------------------------------------------------------------------
 # Arbre du document (avec glisser-déposer des étapes)
 # ---------------------------------------------------------------------------
+
+
+#: Ajouté au message de doublon quand la référence est celle d'un document
+#: existant hors MOGen (épouvantail, D65). Le remplacement de la fiche à la
+#: création du document MOGen viendra à l'étape suivante.
+TEXTE_DOUBLON_EXISTANT = QT_TRANSLATE_NOOP(
+    "onglet_document",
+    "C'est un document existant hors MOGen (Word ou PDF importé). Pour le reprendre dans "
+    "MOGen, supprimez d'abord sa fiche (fichier .mogenref indiqué ci-dessus) : le document "
+    "MOGen doit en être une nouvelle version.\n\n")
+
+
+def texte_doublon_existant() -> str:
+    """``TEXTE_DOUBLON_EXISTANT`` traduit (D72 : constante traduite à l'usage)."""
+    return QCoreApplication.translate("onglet_document", TEXTE_DOUBLON_EXISTANT)
+
 
 class ArbreDocument(QTreeWidget):
     """Arbre du document ; étapes et groupes s'y déplacent par glisser-déposer.
@@ -291,6 +330,9 @@ class OngletDocument(QWidget):
         self.structure = structure            # règles du pack courant
         self.pack: Pack | None = None         # pack du document, si trouvé
         self.probleme_pack: list[Diagnostic] = []
+        #: Types du pack du document (D57) : (nom, libellé), type par défaut en
+        #: tête ; liste « Type » des métadonnées. Vide sans pack lisible.
+        self.types_document: list[tuple[str, str]] = []
         self.session = session
         #: Fichier .mogen de l'utilisateur (clé de l'onglet, titre, récents).
         self.chemin = session.archive
@@ -318,19 +360,30 @@ class OngletDocument(QWidget):
 
         # Deux rangées d'outils au-dessus de l'arbre (la colonne est étroite) :
         # les ajouts (« + Étape », « + Chapitre », « + Section ») puis les
-        # actions sur la sélection (⧉ ✕ ↑ ↓). Une action dont le texte court
-        # commence par « + » est un ajout.
+        # actions sur la sélection (⧉ ✕ ↑ ↓). Un ajout porte la propriété
+        # « mogen_ajout » (posée par la fenêtre, D70) : icône « + » et nom ;
+        # les autres actions sont en icône seule, expliquées par l'infobulle.
+        # (Avant D70 : texte court commençant par « + » ; encore reconnu pour
+        # des actions créées ailleurs, tests compris.)
         gauche = QWidget()
         disposition_gauche = QVBoxLayout(gauche)
         disposition_gauche.setContentsMargins(0, 0, 0, 0)
         disposition_gauche.setSpacing(0)
-        ajouts = [a for a in self._actions_arbre if a.iconText().startswith("+")]
+        ajouts = [a for a in self._actions_arbre
+                  if a.property("mogen_ajout") or a.iconText().startswith("+")]
         autres = [a for a in self._actions_arbre if a not in ajouts]
-        for rangee in (ajouts, autres):
+        for rangee, presentation in (
+                (ajouts, Qt.ToolButtonStyle.ToolButtonTextBesideIcon),
+                (autres, Qt.ToolButtonStyle.ToolButtonIconOnly)):
             if not rangee:
                 continue
             outils = QToolBar()
-            outils.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+            outils.setIconSize(QSize(16, 16))
+            # Une rangée où une action n'a pas d'icône (actions de test) passe
+            # en texte seul : en « icône seule », ce bouton serait vide.
+            if any(a.icon().isNull() for a in rangee):
+                presentation = Qt.ToolButtonStyle.ToolButtonTextOnly
+            outils.setToolButtonStyle(presentation)
             for action in rangee:
                 outils.addAction(action)
             disposition_gauche.addWidget(outils)
@@ -344,7 +397,18 @@ class OngletDocument(QWidget):
         haut.setSizes([300, 900])
 
         # --- diagnostics ----------------------------------------------------------
-        self.titre_diagnostics = QLabel("Diagnostics")
+        # Titre cliquable (D71) : replie ou déplie la liste. Repliée d'office
+        # quand il n'y a aucun problème, dépliée d'office au premier problème
+        # (``_remplir_diagnostics``) ; entre les deux, le choix de
+        # l'utilisateur est respecté.
+        self.titre_diagnostics = QToolButton()
+        self.titre_diagnostics.setObjectName("titreDiagnostics")
+        self.titre_diagnostics.setText(self.tr("Diagnostics"))
+        self.titre_diagnostics.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.titre_diagnostics.setIconSize(QSize(14, 14))
+        self.titre_diagnostics.setToolTip(self.tr("Afficher ou masquer la liste des diagnostics"))
+        self.titre_diagnostics.clicked.connect(
+            lambda: self.replier_diagnostics(not self.diagnostics_replies))
         self.liste_diagnostics = QListWidget()
         self.liste_diagnostics.itemActivated.connect(self._diagnostic_choisi)
         self.liste_diagnostics.itemClicked.connect(self._diagnostic_choisi)
@@ -352,14 +416,23 @@ class OngletDocument(QWidget):
         disposition_bas = QVBoxLayout(bas)
         disposition_bas.setContentsMargins(4, 2, 0, 0)
         disposition_bas.setSpacing(2)
-        disposition_bas.addWidget(self.titre_diagnostics)
+        disposition_bas.addWidget(self.titre_diagnostics, alignment=Qt.AlignmentFlag.AlignLeft)
         disposition_bas.addWidget(self.liste_diagnostics)
+        self._zone_diagnostics = bas
+        #: Nombre de diagnostics au dernier affichage (-1 : jamais affiché) :
+        #: sert à déplier la liste au passage de 0 à au moins 1 (D71).
+        self._nombre_affiche = -1
+        #: Hauteur de la liste dépliée (pixels), retenue au repli (D71).
+        self._hauteur_diagnostics = 160
+        #: État replié au dernier appel de ``replier_diagnostics``.
+        self.diagnostics_replies_avant = False
 
         separateur = QSplitter(Qt.Orientation.Vertical)
         separateur.addWidget(haut)
         separateur.addWidget(bas)
         separateur.setStretchFactor(0, 1)
         separateur.setSizes([620, 160])
+        self._separateur = separateur
         disposition = QVBoxLayout(self)
         disposition.setContentsMargins(0, 0, 0, 0)
         disposition.addWidget(separateur)
@@ -421,8 +494,8 @@ class OngletDocument(QWidget):
                 auteur = str(self.document.metadonnees.obtenir("auteur", "") or "")
                 nouvelle = edition.nouvelle_revision(self.document, self.structure,
                                                      auteur=auteur)
-                self.message.emit(f"Révision {nouvelle.indice} ouverte : indiquez son objet "
-                                  "dans l'historique.")
+                self.message.emit(self.tr("Révision {indice} ouverte : indiquez son objet dans "
+                                          "l'historique.").format(indice=nouvelle.indice))
                 reconstruire = True  # historique et métadonnées ont changé
             # Pas de regroupement : la question et la nouvelle révision forment
             # un pas d'annulation à part entière.
@@ -440,12 +513,14 @@ class OngletDocument(QWidget):
         historique = self.document.historique
         suivante = edition.indice_suivant(historique[-1].indice if historique else None,
                                           self.structure.format_revision)
-        date = f" le {diffusee.date:%d/%m/%Y}" if diffusee.date else ""
+        date = (self.tr(" le {date:%d/%m/%Y}").format(date=diffusee.date)
+                if diffusee.date else "")
         reponse = QMessageBox.question(
-            self, "Révision diffusée",
-            f"La révision {meta.revision} de {meta.reference} a été diffusée{date} : elle ne "
-            f"doit plus changer.\n\nOuvrir la révision {suivante} pour faire cette "
-            "modification ?\n(Indiquez ensuite l'objet de la révision dans l'historique.)",
+            self, self.tr("Révision diffusée"),
+            self.tr("La révision {revision} de {reference} a été diffusée{date} : elle ne doit "
+                    "plus changer.\n\nOuvrir la révision {suivante} pour faire cette "
+                    "modification ?\n(Indiquez ensuite l'objet de la révision dans l'historique.)").format(
+                revision=meta.revision, reference=meta.reference, date=date, suivante=suivante),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Yes)
         return reponse == QMessageBox.StandardButton.Yes
@@ -461,6 +536,15 @@ class OngletDocument(QWidget):
             carte = self._panneau_element.cartes[-1]
             self.zone_panneau.ensureWidgetVisible(carte, 0, 40)
             carte.editeur_texte.setFocus()
+
+    def focaliser_derniere_figure(self) -> None:
+        """Place le curseur dans le titre de la dernière figure (après un ajout, D58)."""
+        panneau = self._panneau_element
+        figures = getattr(panneau, "panneau_figures", None) if panneau is not None else None
+        if figures is not None and figures.cartes:
+            carte = figures.cartes[-1]
+            self.zone_panneau.ensureWidgetVisible(carte, 0, 40)
+            carte.champ_titre.setFocus()
 
     def _apres_modification(self) -> None:
         self._signaler_etat()
@@ -490,8 +574,9 @@ class OngletDocument(QWidget):
             self.session.recharger()
         except (ErreurMogen, OSError) as erreur:
             detail = erreur.diagnostics if isinstance(erreur, ErreurMogen) else erreur
-            QMessageBox.warning(self, "Recharger",
-                                f"{self.chemin.name} n'a pas pu être relu :\n\n{detail}")
+            QMessageBox.warning(self, self.tr("Recharger"),
+                                self.tr("{fichier} n'a pas pu être relu :\n\n"
+                                        "{detail}").format(fichier=self.chemin.name, detail=detail))
             return False
         self._minuterie_travail.stop()
         self._empreinte = archive.empreinte(self.chemin)
@@ -574,7 +659,8 @@ class OngletDocument(QWidget):
         try:
             self._ecrire_travail()
         except OSError as erreur:
-            self.message.emit(f"Copie de sécurité impossible : {erreur}")
+            self.message.emit(self.tr("Copie de sécurité impossible : {erreur}").format(
+                                  erreur=erreur))
             return
         self.session.marquer(self.est_modifie)
 
@@ -596,11 +682,12 @@ class OngletDocument(QWidget):
             self._empreinte = self.session.enregistrer(archive.chemins_figures(self.document))
         except OSError as erreur:
             self.session.marquer(True)  # le travail reste récupérable
-            QMessageBox.critical(self, "Enregistrement impossible",
-                                 f"{self.chemin.name} n'a pas pu être écrit :\n{erreur}\n\n"
-                                 "Vos modifications sont conservées dans MOGen : corrigez le "
-                                 "problème (fichier ouvert ailleurs, disque plein, droits) "
-                                 "puis enregistrez à nouveau.")
+            QMessageBox.critical(self, self.tr("Enregistrement impossible"),
+                                 self.tr("{fichier} n'a pas pu être écrit :\n{erreur}\n"
+                                         "\nVos modifications sont conservées dans MOGen : "
+                                         "corrigez le problème (fichier ouvert ailleurs, disque "
+                                         "plein, droits) puis enregistrez à nouveau.").format(
+                                     fichier=self.chemin.name, erreur=erreur))
             return False
         self.document_enregistre = copy.deepcopy(self.document)
         # Les diagnostics de forme sont relus depuis le fichier écrit ; le
@@ -614,7 +701,7 @@ class OngletDocument(QWidget):
                 archive.nommer_diagnostics(erreur.diagnostics, self.chemin))
         self._surveiller()
         self._valider()
-        self.message.emit(f"{self.chemin.name} enregistré.")
+        self.message.emit(self.tr("{fichier} enregistré.").format(fichier=self.chemin.name))
         self.enregistre.emit()
         return True
 
@@ -637,12 +724,14 @@ class OngletDocument(QWidget):
         self._valider()  # l'erreur apparaît aussi dans les diagnostics
         titre = f" (« {autre.titre} »)" if autre.titre else ""
         QMessageBox.warning(
-            self, "Enregistrement refusé",
-            f"La référence « {self.document.metadonnees.reference} » est déjà celle du "
-            f"document :\n{autre.chemin}{titre}\n\n"
-            "Deux documents de la bibliothèque ne peuvent pas porter la même référence. "
-            "Changez la référence dans les métadonnées, puis enregistrez. Vos "
-            "modifications sont conservées dans MOGen.")
+            self, self.tr("Enregistrement refusé"),
+            self.tr("La référence « {reference} » est déjà celle du document :\n"
+                    "{chemin}{titre}\n\n").format(
+                reference=self.document.metadonnees.reference, chemin=autre.chemin, titre=titre)
+            + (texte_doublon_existant() if autre.est_existant else "")
+            + self.tr("Deux documents de la bibliothèque ne peuvent pas porter la même "
+                      "référence. Changez la référence dans les métadonnées, puis enregistrez. "
+                      "Vos modifications sont conservées dans MOGen."))
         return True
 
     def _fichier_change(self) -> None:
@@ -655,9 +744,10 @@ class OngletDocument(QWidget):
             return
         if self.est_modifie:
             reponse = QMessageBox.question(
-                self, "Fichier modifié ailleurs",
-                f"{self.chemin.name} a été modifié par un autre programme.\n\n"
-                "Recharger le fichier (vos modifications non enregistrées seront perdues) ?",
+                self, self.tr("Fichier modifié ailleurs"),
+                self.tr("{fichier} a été modifié par un autre programme.\n"
+                        "\nRecharger le fichier (vos modifications non enregistrées seront "
+                        "perdues) ?").format(fichier=self.chemin.name),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
             if reponse != QMessageBox.StandardButton.Yes:
@@ -686,8 +776,9 @@ class OngletDocument(QWidget):
         if not self.est_modifie:
             return True
         reponse = QMessageBox.question(
-            self, "Modifications non enregistrées",
-            f"{self.chemin.name} a été modifié. Enregistrer les modifications ?",
+            self, self.tr("Modifications non enregistrées"),
+            self.tr("{fichier} a été modifié. Enregistrer les modifications ?").format(
+                fichier=self.chemin.name),
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
         if reponse == QMessageBox.StandardButton.Save:
@@ -697,19 +788,24 @@ class OngletDocument(QWidget):
     # ============================================================ pack
 
     def _actualiser_pack(self) -> None:
-        """Retrouve le pack du document et ses règles (D35).
+        """Retrouve le pack du document et les règles de son type (D35, D57).
 
         Appelé avant chaque reconstruction et chaque validation : le pack
-        suit donc un changement de pack comme son annulation.
+        suit donc un changement de pack ou de type comme son annulation.
+        Type inconnu du pack : erreur du document, règles du type par défaut
+        de ce pack (``pack.TypeInconnu.pack_secours``), génération impossible
+        (``self.pack`` reste ``None``).
         """
         self.probleme_pack = []
         self.pack = None
+        self.types_document = []
         self.structure = self.structure_secours
         if self.catalogue is None or self.document is None:
             return
         try:
             self.pack = self.catalogue.pack_pour(self.document)
             self.structure = self.pack.structure
+            self.types_document = types_de(self.pack)
             return
         except ErreurConfiguration as erreur:
             probleme = Diagnostics()
@@ -718,6 +814,12 @@ class OngletDocument(QWidget):
                                     diagnostic.position.colonne)
                 probleme.erreur(diagnostic.message, position, Cible(("metadonnees",)))
             self.probleme_pack = list(probleme)
+            if isinstance(erreur, TypeInconnu):
+                self.structure = erreur.pack_secours.structure
+                # Type inconnu : la liste « Type » propose ceux du pack, pour
+                # que l'utilisateur corrige d'un clic.
+                self.types_document = types_de(erreur.pack_secours)
+                return
         # Pack du document introuvable : règles du pack par défaut si possible.
         if self.document.pack is not None:
             try:
@@ -728,9 +830,11 @@ class OngletDocument(QWidget):
     def changer_pack(self, nom: str | None) -> None:
         """Change le pack du document (liste « Pack » des métadonnées).
 
-        La métadonnée « type » suit le pack si elle valait le type de l'ancien
-        pack (sinon elle est laissée : l'utilisateur l'a choisie). Annulable
-        par Ctrl+Z comme toute modification.
+        La métadonnée « type » (D57) est gardée si le nouveau pack prévoit ce
+        type ; sinon elle prend le type par défaut du nouveau pack, si elle
+        valait un type de l'ancien pack (une valeur que l'ancien pack ne
+        connaissait pas est laissée : erreur à corriger par l'utilisateur).
+        Annulable par Ctrl+Z comme toute modification.
 
         Paramètres :
             nom : nom du pack, ou ``None`` pour le pack par défaut (la clé
@@ -738,31 +842,36 @@ class OngletDocument(QWidget):
         """
         if self.document is None or nom == self.document.pack:
             return
-        ancien_type = self.structure.nom
-        nouveau_type = None
+        types_anciens = set(self.pack.noms_types()) if self.pack is not None \
+            else {self.structure.nom}
+        nouveau_pack = None
         if self.catalogue is not None:
             try:
-                nouveau_type = self.catalogue.charger(nom or self.catalogue.pack_defaut).structure.nom
+                nouveau_pack = self.catalogue.charger(nom or self.catalogue.pack_defaut)
             except ErreurConfiguration:
-                nouveau_type = None
+                nouveau_pack = None
 
         def appliquer(document: Document) -> None:
             document.pack = nom
-            meta = document.metadonnees
-            if nouveau_type and meta.valeurs.get("type") == ancien_type:
-                edition.definir_metadonnee(document, "type", nouveau_type)
+            if nouveau_pack is None:
+                return
+            actuel = document.metadonnees.valeurs.get("type")
+            if nouveau_pack.type_nomme(actuel) is None and actuel in types_anciens:
+                edition.definir_metadonnee(document, "type", nouveau_pack.type_defaut.nom)
 
-        self.modifier("Changement de pack", appliquer)
+        self.modifier(self.tr("Changement de pack"), appliquer)
 
     def nom_pack_affiche(self) -> str:
         """Texte de la barre d'état : « pack « exemple » » ou « … introuvable »."""
         if self.catalogue is None:
-            return "aucun pack (règles par défaut)"
+            return self.tr("aucun pack (règles par défaut)")
         if self.document is None:
             return ""
         nom = self.catalogue.nom_pour(self.document)
-        defaut = "" if self.document.pack else " (par défaut)"
-        return f"pack « {nom} »{defaut}" if self.pack is not None else f"pack « {nom} » introuvable"
+        defaut = "" if self.document.pack else self.tr(" (par défaut)")
+        if self.pack is None:
+            return self.tr("pack « {nom} » introuvable").format(nom=nom)
+        return self.tr("pack « {nom} »{defaut}").format(nom=nom, defaut=defaut)
 
     # ============================================================ annulation
 
@@ -817,9 +926,10 @@ class OngletDocument(QWidget):
         elif cle == ("introduction",):
             position_operatoire = 0  # juste après l'introduction
         # Titres facultatifs (D39) : l'étape naît sans titre (« Étape n »).
-        titre = "" if self.document.titres_etapes_facultatifs else "Nouvelle étape"
+        titre = "" if self.document.titres_etapes_facultatifs else titre_nouvel_element(
+            self.structure.nom_element)
         indice = self.modifier(
-            "Ajout d'une étape",
+            self.tr("Ajout d'une étape"),
             lambda d: edition.nouvelle_etape(d, position, titre,
                                              position_operatoire=position_operatoire),
             reconstruire=False)
@@ -852,7 +962,8 @@ class OngletDocument(QWidget):
                 avant = document.operatoire[debut] if debut < len(document.operatoire) else None
             return edition.nouveau_groupe(document, niveau, avant)
 
-        groupe = self.modifier(f"Ajout : {self.structure.nom_niveau(niveau).lower()}",
+        groupe = self.modifier(self.tr("Ajout : {niveau}").format(
+                                   niveau=self.structure.nom_niveau(niveau).lower()),
                                appliquer, reconstruire=False)
         self._reconstruire(self._cle_de(groupe))
         QTimer.singleShot(0, self._focaliser_titre)
@@ -871,7 +982,7 @@ class OngletDocument(QWidget):
     def ajouter_section(self, identifiant: str) -> None:
         """Ajoute une section prévue par la structure, à sa place."""
         indice = self.modifier(
-            "Ajout d'une section",
+            self.tr("Ajout d'une section"),
             lambda d: edition.nouvelle_section(d, identifiant, self.structure), reconstruire=False)
         self._reconstruire(("section", indice))
 
@@ -896,7 +1007,7 @@ class OngletDocument(QWidget):
         debut, fin = edition.tranche(document, source)
         if debut <= arrivee <= fin:
             return  # à sa place, ou dans son propre contenu
-        self.modifier("Déplacement", lambda d: edition.deplacer_element(d, source, arrivee),
+        self.modifier(self.tr("Déplacement"), lambda d: edition.deplacer_element(d, source, arrivee),
                       reconstruire=False)
         self._reconstruire(self._cle_de(source))
 
@@ -905,7 +1016,7 @@ class OngletDocument(QWidget):
         cle = self.cle_courante()
         if not cle or cle[0] != "etape":
             return
-        indice = self.modifier("Duplication d'une étape",
+        indice = self.modifier(self.tr("Duplication d'une étape"),
                                lambda d: edition.dupliquer_etape(d, cle[1]), reconstruire=False)
         self._reconstruire(("etape", indice))
 
@@ -920,20 +1031,25 @@ class OngletDocument(QWidget):
             return
         if cle[0] == "etape":
             nombre = edition.references_vers(self.document, element.identifiant)
-            question = f"Supprimer l'étape {cle[1] + 1} « {element.titre} » ?"
+            numero = self.document.numero_affiche(element, self.structure.numerotation)
+            question = self.tr("Supprimer {element_minuscule} {numero} « {titre} » ?").format(
+                            element_minuscule=self.structure.element_minuscule, numero=numero, titre=element.titre)
             if nombre:
-                question += (f"\n\n{nombre} référence(s) vers cette étape deviendront "
-                             "invalides (signalées dans les diagnostics).")
+                question += self.tr("\n\n{nombre} référence(s) vers cet élément deviendront "
+                                     "invalides (signalées dans les diagnostics).").format(
+                                 nombre=nombre)
         else:
-            question = f"Supprimer la section « {element.titre or element.identifiant} » ?"
-        reponse = QMessageBox.question(self, "Supprimer", question + "\n\n(Ctrl+Z pour annuler.)")
+            question = self.tr("Supprimer la section « {titre} » ?").format(
+                           titre=element.titre or element.identifiant)
+        reponse = QMessageBox.question(self, self.tr("Supprimer"),
+                                       question + self.tr("\n\n(Ctrl+Z pour annuler.)"))
         if reponse != QMessageBox.StandardButton.Yes:
             return
         if cle[0] == "etape":
-            self.modifier("Suppression", lambda d: edition.supprimer_etape(d, cle[1]),
+            self.modifier(self.tr("Suppression"), lambda d: edition.supprimer_etape(d, cle[1]),
                           reconstruire=False)
         else:
-            self.modifier("Suppression", lambda d: d.sections.pop(cle[1]), reconstruire=False)
+            self.modifier(self.tr("Suppression"), lambda d: d.sections.pop(cle[1]), reconstruire=False)
         liste = self.document.etapes if cle[0] == "etape" else self.document.sections
         restant = len(liste)
         self._reconstruire((cle[0], min(cle[1], restant - 1)) if restant else ("metadonnees",))
@@ -945,21 +1061,25 @@ class OngletDocument(QWidget):
         contenu = self.document.operatoire[debut + 1:fin]
         etapes = [e for e in contenu if isinstance(e, Etape)]
         references = sum(edition.references_vers(self.document, e.identifiant) for e in etapes)
-        boite = QMessageBox(QMessageBox.Icon.Question, "Supprimer",
-                            f"Supprimer le {nom} « {groupe.titre} » ?", parent=self)
+        boite = QMessageBox(QMessageBox.Icon.Question, self.tr("Supprimer"),
+                            self.tr("Supprimer le {nom} « {titre} » ?").format(
+                                nom=nom, titre=groupe.titre), parent=self)
         boite.setInformativeText(
-            f"Il contient {len(etapes)} étape(s).\n« {nom.capitalize()} seul » garde ses "
-            "étapes, qui rejoignent ce qui précède."
-            + (f"\nAvec son contenu, {references} référence(s) deviendront invalides."
-               if references else "") + "\n\n(Ctrl+Z pour annuler.)")
-        avec = boite.addButton("Avec son contenu", QMessageBox.ButtonRole.DestructiveRole)
-        seul = boite.addButton(f"{nom.capitalize()} seul", QMessageBox.ButtonRole.AcceptRole)
+            self.tr("Il contient {nombre} étape(s).\n« {nom} seul » garde ses étapes, qui "
+                    "rejoignent ce qui précède.").format(
+                nombre=len(etapes), nom=nom.capitalize())
+            + (self.tr("\nAvec son contenu, {references} référence(s) deviendront "
+                       "invalides.").format(references=references)
+               if references else "") + self.tr("\n\n(Ctrl+Z pour annuler.)"))
+        avec = boite.addButton(self.tr("Avec son contenu"), QMessageBox.ButtonRole.DestructiveRole)
+        seul = boite.addButton(self.tr("{nom} seul").format(nom=nom.capitalize()),
+                               QMessageBox.ButtonRole.AcceptRole)
         boite.addButton(QMessageBox.StandardButton.Cancel)
         boite.exec()
         if boite.clickedButton() not in (avec, seul):
             return
         avec_contenu = boite.clickedButton() is avec
-        self.modifier("Suppression", lambda d: edition.supprimer_groupe(
+        self.modifier(self.tr("Suppression"), lambda d: edition.supprimer_groupe(
             d, element_de_cle(d, cle), avec_contenu), reconstruire=False)
         restant = len(self.document.groupes)
         self._reconstruire(("groupe", min(cle[1], restant - 1)) if restant
@@ -980,12 +1100,12 @@ class OngletDocument(QWidget):
             position = self.document.indice_operatoire(element) + sens
             if not 0 <= position < len(self.document.operatoire):
                 return
-            self.modifier("Déplacement d'une étape",
+            self.modifier(self.tr("Déplacement d'une étape"),
                           lambda d: edition.decaler_etape(d, cle[1], sens), reconstruire=False)
         else:
             if edition.voisin_groupe(self.document, element, sens) is None:
                 return
-            self.modifier("Déplacement", lambda d: edition.decaler_groupe(
+            self.modifier(self.tr("Déplacement"), lambda d: edition.decaler_groupe(
                 d, element_de_cle(d, cle), sens), reconstruire=False)
         self._reconstruire(self._cle_de(element))
 
@@ -1051,13 +1171,15 @@ class OngletDocument(QWidget):
         document = self.document
         if document is None:
             self._afficher_panneau(PanneauAccueil(
-                "Le document n'a pas pu être lu : voir les diagnostics.\n"
-                "Son contenu (document.yaml, dans le fichier .mogen) est endommagé."))
+                self.tr("Le document n'a pas pu être lu : voir les diagnostics.\n"
+                        "Son contenu (document.yaml, dans le fichier .mogen) est endommagé.")))
             return
 
         def ligne(parent, cle: Cle | None, texte: str = "") -> QTreeWidgetItem:
             element = QTreeWidgetItem(parent, [texte])
             element.setData(0, ROLE_CLE, cle)
+            if cle is not None and cle[0] in ICONES_ARBRE:  # D70
+                element.setIcon(0, icone(*ICONES_ARBRE[cle[0]]))
             drapeaux = Qt.ItemFlag.ItemIsEnabled
             if cle is not None:
                 drapeaux |= Qt.ItemFlag.ItemIsSelectable
@@ -1073,9 +1195,11 @@ class OngletDocument(QWidget):
         ligne(self.arbre, ("metadonnees",))
         ligne(self.arbre, ("historique",))
         self._groupe_sections = ligne(self.arbre, None)
+        self._groupe_sections.setIcon(0, icone("sections", "accent"))
         for i in range(len(document.sections)):
             ligne(self._groupe_sections, ("section", i))
         self._groupe_etapes = ligne(self.arbre, None)
+        self._groupe_etapes.setIcon(0, icone("etapes", "accent"))
         self._groupe_etapes.setData(0, ROLE_RACINE_ETAPES, True)
         self._groupe_etapes.setFlags(self._groupe_etapes.flags() | Qt.ItemFlag.ItemIsDropEnabled)
         # Partie opératoire : arbre déduit de la séquence (D37). Chaque ligne
@@ -1105,6 +1229,7 @@ class OngletDocument(QWidget):
         # L'ordre de parcours de l'arbre est celui de la séquence.
         self._rafraichir_libelles()
         self.arbre.expandAll()
+        self._marquer_arbre()  # repères des diagnostics déjà connus (D71)
 
     def _rafraichir_libelles(self) -> None:
         """Met à jour les textes de l'arbre, sans reconstruire."""
@@ -1121,30 +1246,44 @@ class OngletDocument(QWidget):
                 or any(e is not d for (_l, e), d in zip(lignes, document.operatoire))):
             self._signaler_etat()
             return
-        self.arbre.topLevelItem(0).setText(0, "Métadonnées")
-        self.arbre.topLevelItem(1).setText(0, f"Historique ({len(document.historique)})")
-        self._groupe_sections.setText(0, f"Sections ({len(document.sections)})")
+        self.arbre.topLevelItem(0).setText(0, self.tr("Métadonnées"))
+        self.arbre.topLevelItem(1).setText(0, self.tr("Historique ({nombre})").format(
+                                                  nombre=len(document.historique)))
+        self._groupe_sections.setText(0, self.tr("Sections ({nombre})").format(
+                                             nombre=len(document.sections)))
         for i, section in enumerate(document.sections):
             definition = self.structure.section(section.identifiant)
             defaut = definition.titre_defaut if definition else f"[{section.identifiant or '?'}]"
             self._groupe_sections.child(i).setText(0, section.titre or defaut)
-        self._groupe_etapes.setText(0, f"Étapes ({len(document.etapes)})")
+        # Nom des éléments selon le type de document (D62) : Tâches, Contrôles…
+        element = self.structure.nom_element
+        self._groupe_etapes.setText(0, f"{self.structure.element_pluriel} "
+                                       f"({len(document.etapes)})")
         nombre = len(document.introduction)
-        self._ligne_introduction.setText(
-            0, f"Introduction ({nombre} bloc{'s' if nombre > 1 else ''})" if nombre
-            else "Introduction (vide)")
+        # Singulier et pluriel en deux textes (D72) : l'anglais suit la même
+        # règle que le français pour 1 et plusieurs.
+        if nombre == 0:
+            texte_introduction = self.tr("Introduction (vide)")
+        elif nombre == 1:
+            texte_introduction = self.tr("Introduction (1 bloc)")
+        else:
+            texte_introduction = self.tr("Introduction ({nombre} blocs)").format(nombre=nombre)
+        self._ligne_introduction.setText(0, texte_introduction)
         numeros = document.numeros(self.structure.numerotation)
         for item, element in lignes:
             numero = numeros[id(element)]
             if isinstance(element, Groupe):
                 nom = self.structure.nom_niveau(element.niveau)
-                item.setText(0, f"{nom} {numero} · {element.titre or '(sans titre)'}")
+                titre = element.titre or self.tr("(sans titre)")
+                item.setText(0, f"{nom} {numero} · {titre}")
+            # « Tâche 2.1 · Titre » (D62), comme « Chapitre 2 · Titre ».
             elif element.titre.strip():
-                item.setText(0, f"{numero}. {element.titre}")
+                item.setText(0, f"{self.structure.nom_element} {numero} · {element.titre}")
             elif document.titres_etapes_facultatifs:
-                item.setText(0, f"Étape {numero}")  # titre au rendu (D39)
+                item.setText(0, f"{self.structure.nom_element} {numero}")  # titre au rendu (D39)
             else:
-                item.setText(0, f"{numero}. (sans titre)")
+                item.setText(0, self.tr("{nom_element} {numero} · (sans titre)").format(
+                                    nom_element=self.structure.nom_element, numero=numero))
         self._signaler_etat()
 
     def _element_de_cle(self, cle: Cle) -> QTreeWidgetItem | None:
@@ -1221,12 +1360,96 @@ class OngletDocument(QWidget):
         self._remplir_diagnostics()
         self._signaler_etat()
 
+    # --- diagnostics repliables, repères de l'arbre (D71) ----------------------------
+
+    @property
+    def diagnostics_replies(self) -> bool:
+        """Vrai si la liste des diagnostics est repliée (titre seul)."""
+        return self.liste_diagnostics.isHidden()
+
+    def replier_diagnostics(self, replie: bool) -> None:
+        """Replie (titre seul) ou déplie la liste des diagnostics.
+
+        Repliée, la zone ne garde que la hauteur de son titre : le panneau
+        d'édition prend la place. Dépliée, elle retrouve au moins 160 pixels
+        si elle avait été réduite.
+        """
+        haut, bas = self._separateur.sizes()
+        total = haut + bas
+        self.liste_diagnostics.setHidden(replie)
+        self.titre_diagnostics.setIcon(icone("replie" if replie else "deplie"))
+        if replie:
+            if not self.diagnostics_replies_avant and bas > 0:
+                # Hauteur choisie par l'utilisateur, rendue au dépliage.
+                self._hauteur_diagnostics = bas
+            hauteur = self.titre_diagnostics.sizeHint().height() + 6
+            self._zone_diagnostics.setMaximumHeight(hauteur)
+            # Sans cela, le séparateur garderait l'ancienne hauteur : un vide
+            # sous le titre au lieu de la place rendue au panneau d'édition.
+            if total > 0:
+                self._separateur.setSizes([total - hauteur, hauteur])
+        else:
+            self._zone_diagnostics.setMaximumHeight(16777215)  # QWIDGETSIZE_MAX
+            if total > 0 and bas < 120:
+                voulu = max(120, self._hauteur_diagnostics)
+                self._separateur.setSizes([max(200, total - voulu), voulu])
+        self.diagnostics_replies_avant = replie
+
+    def montrer_diagnostics(self) -> None:
+        """Déplie la liste et y place le curseur (compteur de la barre d'état)."""
+        self.replier_diagnostics(False)
+        self.liste_diagnostics.setFocus()
+        if self.liste_diagnostics.count() and self.liste_diagnostics.currentRow() < 0:
+            self.liste_diagnostics.setCurrentRow(0)
+
+    def bilan_diagnostics(self) -> tuple[int, int]:
+        """(erreurs, avertissements) des diagnostics affichés."""
+        erreurs = sum(1 for d in self.diagnostics if d.est_erreur)
+        return erreurs, len(self.diagnostics) - erreurs
+
+    def gravites_par_element(self) -> dict[tuple, str]:
+        """Clé d'élément → « erreur » ou « avertissement » (le plus grave de ses
+        diagnostics) ; diagnostics sans élément identifiable ignorés."""
+        gravites: dict[tuple, str] = {}
+        if self.document is None:
+            return gravites
+        for diagnostic in self.diagnostics:
+            localisation = (diagnostic.cible
+                            or localiser(self.document, diagnostic.position.ligne))
+            if localisation is None:
+                continue
+            cle = tuple(localisation.cle)
+            if diagnostic.est_erreur:
+                gravites[cle] = "erreur"
+            else:
+                gravites.setdefault(cle, "avertissement")
+        return gravites
+
+    def _marquer_arbre(self) -> None:
+        """Pastille rouge (erreur) ou orange (avertissement) sur l'icône des lignes
+        de l'arbre qui ont un problème (D71) ; infobulle avec le bilan."""
+        gravites = self.gravites_par_element()
+        iterateur = QTreeWidgetItemIterator(self.arbre)
+        while iterateur.value():
+            ligne = iterateur.value()
+            iterateur += 1
+            cle = ligne.data(0, ROLE_CLE)
+            if cle is None or cle[0] not in ICONES_ARBRE:
+                continue
+            marque = gravites.get(tuple(cle))
+            nom, role = ICONES_ARBRE[cle[0]]
+            ligne.setIcon(0, icone(nom, role, marque))
+            ligne.setToolTip(0, {"erreur": self.tr("Contient au moins une erreur (voir les "
+                                                   "diagnostics)"),
+                                 "avertissement": self.tr("Contient un avertissement (voir les "
+                                                          "diagnostics)")}.get(marque, ""))
+
     def _remplir_diagnostics(self) -> None:
         """Affiche les diagnostics, erreurs d'abord."""
         self.liste_diagnostics.clear()
-        style = self.style()
-        icone_erreur = style.standardIcon(QStyle.StandardPixmap.SP_MessageBoxCritical)
-        icone_avert = style.standardIcon(QStyle.StandardPixmap.SP_MessageBoxWarning)
+        # Icônes du jeu de MOGen (D70), dans les couleurs du thème.
+        icone_erreur = icone("erreur", "erreur")
+        icone_avert = icone("avertissement", "avertissement")
         ordre = sorted(range(len(self.diagnostics)),
                        key=lambda i: not self.diagnostics[i].est_erreur)
         for indice in ordre:
@@ -1235,7 +1458,7 @@ class OngletDocument(QWidget):
                 prefixe = description_cible(self.document, diagnostic.cible,
                                             self.structure) + " : "
             elif diagnostic.position.ligne is not None:
-                prefixe = f"ligne {diagnostic.position.ligne} : "
+                prefixe = self.tr("ligne {ligne} : ").format(ligne=diagnostic.position.ligne)
             else:
                 prefixe = ""
             element = QListWidgetItem(
@@ -1246,7 +1469,16 @@ class OngletDocument(QWidget):
             self.liste_diagnostics.addItem(element)
         nombre = len(self.diagnostics)
         self.titre_diagnostics.setText(
-            f"Diagnostics ({nombre})" if nombre else "Diagnostics — aucun problème")
+            self.tr("Diagnostics ({nombre})").format(nombre=nombre) if nombre
+            else self.tr("Diagnostics — aucun problème"))
+        # Repli automatique (D71) : replié sans problème ; déplié quand le
+        # premier problème apparaît ; sinon l'état choisi est gardé.
+        if nombre == 0:
+            self.replier_diagnostics(True)
+        elif self._nombre_affiche <= 0:
+            self.replier_diagnostics(False)
+        self._nombre_affiche = nombre
+        self._marquer_arbre()
 
     def _diagnostic_choisi(self, element: QListWidgetItem) -> None:
         """Sélectionne l'élément concerné par un diagnostic."""
@@ -1286,18 +1518,41 @@ class OngletDocument(QWidget):
         libelle = " · ".join(v for v in (meta.reference, meta.titre) if v)
         return libelle or self.chemin.name
 
+    def etat_revision(self) -> str:
+        """« diffusee » ou « brouillon » : état de la révision courante (D71)."""
+        return "diffusee" if self.diffusion_courante is not None else "brouillon"
+
     def texte_etat(self) -> str:
-        """Ligne de la barre d'état : fichier, contenu, bilan des diagnostics."""
-        bilan = Diagnostics(self.diagnostics)
-        if not self.diagnostics:
-            texte_diag = "aucun problème détecté"
-        else:
-            texte_diag = (f"{len(bilan.erreurs)} erreur(s), "
-                          f"{len(bilan.avertissements)} avertissement(s)")
+        """Ligne de la barre d'état : fichier, contenu, modifié.
+
+        Le bilan des diagnostics et l'état de la révision ont leurs propres
+        pastilles dans la barre d'état (D71, ``FenetrePrincipale``).
+        """
         contenu = ""
         if self.document is not None:
-            contenu = (f" — {len(self.document.sections)} section(s), "
-                       f"{len(self.document.etapes)} étape(s)")
-        modifie = " — modifié, non enregistré" if self.est_modifie else ""
-        diffusee = " — révision diffusée" if self.diffusion_courante is not None else ""
-        return f"{self.chemin.name}{contenu} — {texte_diag}{diffusee}{modifie}"
+            contenu = self.tr(" — {sections} section(s), {elements} {element}(s)").format(
+                sections=len(self.document.sections), elements=len(self.document.etapes),
+                element=self.structure.element_minuscule)
+        modifie = self.tr(" — modifié, non enregistré") if self.est_modifie else ""
+        return f"{self.chemin.name}{contenu}{modifie}"
+
+
+def types_de(pack) -> list[tuple[str, str]]:
+    """Types d'un pack pour les listes « Type » (D57) : (nom, libellé).
+
+    Le nom est la valeur de la métadonnée « type » ; le libellé est le nom
+    affiché (clé ``libelle`` du fichier de structure, ex. « Procédure »).
+    """
+    return [(t.structure.nom, t.structure.libelle or t.structure.nom)
+            for t in pack.tous_les_types]
+
+
+def titre_nouvel_element(element: str) -> str:
+    """Titre provisoire d'un élément ajouté (D62) : « Nouvelle étape » pour une
+    étape (comme avant) ; pour un autre nom, « Tâche à titrer » (l'accord en
+    genre de « nouveau / nouvelle » n'est pas connu pour un nom quelconque)."""
+    # « Étape » est le nom par défaut donné par le pack (texte du pack, non traduit).
+    if element == "Étape":
+        return QCoreApplication.translate("onglet_document", "Nouvelle étape")
+    return QCoreApplication.translate("onglet_document", "{element} à titrer").format(
+        element=element)

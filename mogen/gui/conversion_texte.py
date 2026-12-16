@@ -17,8 +17,8 @@ Place dans l'architecture
 Partie de ``mogen.gui``. ``remplir_document`` affiche un bloc ;
 ``lire_document`` relit le texte saisi dans l'éditeur. C'est ce dernier qui
 garantit que l'interface WYSIWYG ne peut produire **que** les mises en
-forme autorisées (décision D6) : tout ce que Qt sait faire d'autre (police,
-couleur, taille…) est ignoré à la lecture. ``inserer_reference``,
+forme autorisées (décision D6, couleur ajoutée en D66) : tout ce que Qt sait
+faire d'autre (police, taille, surlignage…) est ignoré à la lecture. ``inserer_reference``,
 ``format_saisie`` et ``etendue_pastille`` servent à l'édition.
 
 Choix non évidents
@@ -42,6 +42,7 @@ from __future__ import annotations
 import itertools
 from typing import Callable
 
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -86,17 +87,20 @@ ESPACE_FINE = " "
 # Modèle → Qt
 # ---------------------------------------------------------------------------
 
-def format_pour_styles(styles: frozenset[Style]) -> QTextCharFormat:
+def format_pour_styles(styles: frozenset[Style], couleur: str | None = None) -> QTextCharFormat:
     """Format de caractère Qt correspondant à un ensemble de styles MOGen.
 
     Paramètres :
-        styles : styles sémantiques du segment.
+        styles  : styles sémantiques du segment.
+        couleur : couleur du texte « #RRGGBB » (D66), ou ``None``.
 
     Retour :
-        Format Qt ne fixant que gras, italique, souligné et position
-        verticale ; police, taille et couleur restent celles du widget.
+        Format Qt ne fixant que gras, italique, souligné, position verticale
+        et couleur choisie ; police et taille restent celles du widget.
     """
     fmt = QTextCharFormat()
+    if couleur:
+        fmt.setForeground(QColor(couleur))
     if Style.GRAS in styles:
         fmt.setFontWeight(QFont.Weight.Bold)
     if Style.ITALIQUE in styles:
@@ -132,7 +136,7 @@ def remplir_document(document_qt: QTextDocument, contenu: list[ElementEnLigne],
     curseur = QTextCursor(document_qt)
     for element in contenu:
         if isinstance(element, Segment):
-            fmt = format_pour_styles(element.styles)
+            fmt = format_pour_styles(element.styles, element.couleur)
             if liste is None:
                 curseur.insertText(element.texte.replace("\n", SEPARATEUR_LIGNE), fmt)
                 continue
@@ -205,7 +209,9 @@ def format_saisie(fmt: QTextCharFormat) -> QTextCharFormat:
     couleur, et serait absorbée par la référence : l'éditeur remplace donc
     le format courant par celui-ci.
     """
-    return format_pour_styles(styles_du_format(fmt))
+    # Couleur choisie gardée (D66), sauf celle d'une pastille (affichage seul).
+    return format_pour_styles(styles_du_format(fmt),
+                              None if est_pastille(fmt) else couleur_du_format(fmt))
 
 
 def etendue_pastille(document_qt: QTextDocument, position: int) -> tuple[int, int] | None:
@@ -240,13 +246,21 @@ def _infobulle(reference: Reference, trouvee: bool) -> str:
     """Texte affiché au survol d'une pastille."""
     if reference.est_externe:  # D50 : un document entier
         if trouvee:
-            return (f"Référence au document {reference.document} (seule sa référence est "
-                    "écrite dans le Word).")
-        return (f"Document {reference.document} introuvable dans la bibliothèque "
-                "(la référence reste écrite telle quelle).")
+            return QCoreApplication.translate(
+                        "conversion_texte", "Référence au document {document} (seule sa "
+                                            "référence est écrite dans le Word).").format(
+                        document=reference.document)
+        return QCoreApplication.translate(
+                    "conversion_texte", "Document {document} introuvable dans la bibliothèque "
+                                        "(la référence reste écrite telle quelle).").format(
+                    document=reference.document)
     if trouvee:
-        return f"Référence à l'étape « {reference.etape} »."
-    return f"Étape « {reference.etape} » introuvable dans ce document."
+        return QCoreApplication.translate(
+                   "conversion_texte", "Référence à l'étape « {etape} ».").format(
+                   etape=reference.etape)
+    return QCoreApplication.translate(
+               "conversion_texte", "Étape « {etape} » introuvable dans ce document.").format(
+               etape=reference.etape)
 
 
 # ---------------------------------------------------------------------------
@@ -275,6 +289,19 @@ def styles_du_format(fmt: QTextCharFormat) -> frozenset[Style]:
     elif alignement == QTextCharFormat.VerticalAlignment.AlignSubScript:
         styles.add(Style.INDICE)
     return frozenset(styles)
+
+
+def couleur_du_format(fmt: QTextCharFormat) -> str | None:
+    """Couleur choisie d'un format Qt (« #RRGGBB » en majuscules), ou ``None``.
+
+    Seule une couleur **posée sur le texte** compte (propriété de premier
+    plan du format) ; la couleur par défaut du widget (thème clair ou sombre)
+    n'en est pas une.
+    """
+    if not fmt.hasProperty(QTextFormat.Property.ForegroundBrush):
+        return None
+    couleur = fmt.foreground().color()
+    return couleur.name().upper() if couleur.isValid() else None
 
 
 def lire_document(document_qt: QTextDocument) -> list[ElementEnLigne]:
@@ -311,7 +338,7 @@ def lire_document(document_qt: QTextDocument) -> list[ElementEnLigne]:
                     ))
                 else:
                     texte = fragment.text().replace(SEPARATEUR_LIGNE, "\n")
-                    elements.append(Segment(texte, styles))
+                    elements.append(Segment(texte, styles, couleur_du_format(fmt)))
             iterateur += 1
         bloc_qt = bloc_qt.next()
     return fusionner_segments(elements)

@@ -84,16 +84,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .erreurs import ErreurConfiguration, ErreurMogen, Position
+from .traduction import N_, _
 
 #: Moteurs possibles (``[conversion_pdf] moteur``).
 MOTEURS = ("word", "libreoffice", "docbuilder")
 
 #: Nom affiché de chaque moteur (préférences, messages).
 NOMS_MOTEURS = {
-    "word": "Microsoft Word (piloté par PowerShell)",
-    "libreoffice": "LibreOffice portable",
-    "docbuilder": "ONLYOFFICE Document Builder (essai)",
+    "word": N_("Microsoft Word (piloté par PowerShell)"),
+    "libreoffice": N_("LibreOffice portable"),
+    "docbuilder": N_("ONLYOFFICE Document Builder (essai)"),
 }
+# Libellés marqués N_ (D72) : traduits à l'affichage par ``_()``.
 
 #: Délai maximal d'une conversion, en secondes, si mogen.toml n'en donne pas.
 DELAI_PAR_DEFAUT = 300
@@ -195,8 +197,8 @@ class ConvertisseurWord:
         """
         if sys.platform != "win32":
             raise ErreurConfiguration(
-                "la conversion PDF par Word n'est possible que sous Windows ; réglez "
-                "[conversion_pdf] moteur = \"libreoffice\" dans mogen.toml.")
+                _("la conversion PDF par Word n'est possible que sous Windows ; réglez "
+                  "[conversion_pdf] moteur = \"libreoffice\" dans mogen.toml."))
         # -EncodedCommand attend le script en UTF-16 petit-boutiste, en base64.
         script = base64.b64encode(SCRIPT_WORD.encode("utf-16-le")).decode("ascii")
         environnement = dict(os.environ, MOGEN_DOCX=str(docx), MOGEN_PDF=str(pdf))
@@ -204,11 +206,11 @@ class ConvertisseurWord:
         resultat = _lancer(commande, environnement, self.delai, "PowerShell",
                            "[conversion_pdf] powershell")
         if resultat.returncode != 0 or not pdf.is_file():
-            detail = _derniere_ligne(resultat.stderr) or "aucun message"
+            detail = _derniere_ligne(resultat.stderr) or _("aucun message")
             raise ErreurMogen(
-                f"Word n'a pas pu convertir {docx.name} en PDF : {detail}. Vérifiez que Word "
-                "est installé et qu'il s'ouvre normalement ; sinon, réglez [conversion_pdf] "
-                "moteur = \"libreoffice\" dans mogen.toml.")
+                _("Word n'a pas pu convertir {fichier} en PDF : {detail}. Vérifiez que Word est "
+                  "installé et qu'il s'ouvre normalement ; sinon, réglez [conversion_pdf] moteur "
+                  "= \"libreoffice\" dans mogen.toml.").format(fichier=docx.name, detail=detail))
 
 
 @dataclass
@@ -246,9 +248,9 @@ class ConvertisseurLibreOffice:
                                "[conversion_pdf] libreoffice")
             produit = sortie / f"{docx.stem}.pdf"
             if resultat.returncode != 0 or not produit.is_file():
-                detail = _derniere_ligne(resultat.stderr or resultat.stdout) or "aucun message"
-                raise ErreurMogen(f"LibreOffice n'a pas pu convertir {docx.name} en PDF : "
-                                  f"{detail}.")
+                detail = _derniere_ligne(resultat.stderr or resultat.stdout) or _("aucun message")
+                raise ErreurMogen(_("LibreOffice n'a pas pu convertir {fichier} en PDF : {detail}.").format(
+                                      fichier=docx.name, detail=detail))
             shutil.move(str(produit), str(pdf))
 
 
@@ -284,8 +286,9 @@ class ConvertisseurDocBuilder:
         executable = Path(self.docbuilder)
         if not executable.is_file():
             raise ErreurConfiguration(
-                f"Document Builder introuvable ({executable}) : vérifiez [conversion_pdf] "
-                "docbuilder dans mogen.toml (ou Fichier › Préférences › Conversion PDF).")
+                _("Document Builder introuvable ({executable}) : vérifiez [conversion_pdf] "
+                  "docbuilder dans mogen.toml (ou Fichier › Préférences › Conversion PDF).").format(
+                    executable=executable))
         with tempfile.TemporaryDirectory(prefix="mogen-db-") as temporaire:
             dossier = Path(temporaire)
             travail = dossier / "travail"
@@ -298,11 +301,13 @@ class ConvertisseurDocBuilder:
                                dossier_courant=executable.parent)
             if not produit.is_file():
                 detail = (_derniere_ligne(resultat.stderr) or _derniere_ligne(resultat.stdout)
-                          or f"code de sortie {resultat.returncode}")
+                          or _("code de sortie {code}").format(
+                                 code=resultat.returncode))
                 raise ErreurMogen(
-                    f"Document Builder n'a pas pu convertir {docx.name} en PDF : {detail}. "
-                    "Vérifiez que l'archive de Document Builder a été entièrement extraite "
-                    "(docbuilder.exe et ses fichiers à côté).")
+                    _("Document Builder n'a pas pu convertir {fichier} en PDF : {detail}. Vérifiez "
+                      "que l'archive de Document Builder a été entièrement extraite "
+                      "(docbuilder.exe et ses fichiers à côté).").format(
+                        fichier=docx.name, detail=detail))
             shutil.move(str(produit), str(pdf))
 
 
@@ -380,13 +385,14 @@ def _lancer(commande: list[str], environnement, delai: int, nom: str,
                               encoding="utf-8", errors="replace", timeout=delai,
                               stdin=subprocess.DEVNULL, **options)
     except FileNotFoundError as erreur:
-        raise ErreurConfiguration(f"{nom} introuvable ({commande[0]}) : vérifiez {reglage} "
-                                  "dans mogen.toml.") from erreur
+        raise ErreurConfiguration(_("{nom} introuvable ({commande}) : vérifiez {reglage} dans "
+                                    "mogen.toml.").format(
+                                      nom=nom, commande=commande[0], reglage=reglage)) from erreur
     except subprocess.TimeoutExpired as erreur:
-        raise ErreurMogen(f"{nom} n'a pas terminé la conversion en {delai} s : abandon. Si "
-                          f"{nom} est resté ouvert (gestionnaire des tâches), fermez-le, puis "
-                          "réessayez ; le délai se règle dans mogen.toml "
-                          "([conversion_pdf] delai).") from erreur
+        raise ErreurMogen(_("{nom} n'a pas terminé la conversion en {delai} s : abandon. Si "
+                            "{nom} est resté ouvert (gestionnaire des tâches), fermez-le, puis "
+                            "réessayez ; le délai se règle dans mogen.toml ([conversion_pdf] "
+                            "delai).").format(nom=nom, delai=delai)) from erreur
 
 
 def _derniere_ligne(texte: str | None) -> str:
@@ -405,16 +411,16 @@ def convertisseur_depuis_configuration(configuration):
     if configuration.moteur_pdf == "libreoffice":
         if configuration.chemin_libreoffice is None:
             raise ErreurConfiguration(
-                "conversion PDF par LibreOffice : indiquez le chemin de soffice.exe dans "
-                "mogen.toml ([conversion_pdf] libreoffice = '…\\program\\soffice.exe').")
+                _("conversion PDF par LibreOffice : indiquez le chemin de soffice.exe dans "
+                  "mogen.toml ([conversion_pdf] libreoffice = '…\\program\\soffice.exe')."))
         return ConvertisseurLibreOffice(configuration.chemin_libreoffice, configuration.delai_pdf)
     if configuration.moteur_pdf == "docbuilder":
         chemin = getattr(configuration, "chemin_docbuilder", None)
         if chemin is None:
             raise ErreurConfiguration(
-                "conversion PDF par Document Builder : indiquez le chemin de docbuilder.exe "
-                "dans Fichier › Préférences › Conversion PDF (ou dans mogen.toml : "
-                "[conversion_pdf] docbuilder = 'outils\\Doc builder\\docbuilder.exe').")
+                _("conversion PDF par Document Builder : indiquez le chemin de docbuilder.exe "
+                  "dans Fichier › Préférences › Conversion PDF (ou dans mogen.toml : "
+                  "[conversion_pdf] docbuilder = 'outils\\Doc builder\\docbuilder.exe')."))
         return ConvertisseurDocBuilder(chemin, configuration.delai_pdf)
     return ConvertisseurWord(configuration.commande_powershell, configuration.delai_pdf)
 
@@ -459,7 +465,7 @@ def convertir_en_pdf(docx: Path, pdf: Path | None, convertisseur) -> Path:
     docx = Path(docx).resolve()
     pdf = (Path(pdf) if pdf is not None else docx.with_suffix(".pdf")).resolve()
     if not docx.is_file():
-        raise ErreurMogen(f"document Word introuvable : {docx}")
+        raise ErreurMogen(_("document Word introuvable : {docx}").format(docx=docx))
     pdf.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mogen-pdf-") as temporaire:
         dossier = Path(temporaire)
@@ -475,8 +481,9 @@ def convertir_en_pdf(docx: Path, pdf: Path | None, convertisseur) -> Path:
             shutil.copyfile(produit, provisoire)
             os.replace(provisoire, pdf)
         except PermissionError as erreur:
-            raise ErreurMogen(f"impossible de remplacer {pdf.name} : le PDF est probablement "
-                              "ouvert dans un lecteur ; fermez-le puis recommencez.",
+            raise ErreurMogen(_("impossible de remplacer {fichier} : le PDF est probablement ouvert "
+                                "dans un lecteur ; fermez-le puis recommencez.").format(
+                                  fichier=pdf.name),
                               Position(str(pdf))) from erreur
         finally:
             if os.path.exists(provisoire):
@@ -484,7 +491,8 @@ def convertir_en_pdf(docx: Path, pdf: Path | None, convertisseur) -> Path:
     return pdf
 
 
-def generer_pdf(document, pack, docx: Path, convertisseur) -> tuple[Path, Path]:
+def generer_pdf(document, pack, docx: Path, convertisseur,
+                brouillon: bool = False) -> tuple[Path, Path]:
     """Génère le Word d'un document puis son PDF, à côté l'un de l'autre.
 
     Paramètres :
@@ -492,6 +500,7 @@ def generer_pdf(document, pack, docx: Path, convertisseur) -> tuple[Path, Path]:
         pack          : pack du document.
         docx          : Word à écrire (le PDF a le même nom, en .pdf).
         convertisseur : moteur de conversion.
+        brouillon     : filigrane « BROUILLON » (D63), repris par le PDF.
 
     Retour :
         (Word, PDF).
@@ -501,5 +510,5 @@ def generer_pdf(document, pack, docx: Path, convertisseur) -> tuple[Path, Path]:
     """
     from . import rendu_docx  # import local : python-docx seulement si on génère
 
-    rendu_docx.generer_docx(document, pack, docx)
+    rendu_docx.generer_docx(document, pack, docx, brouillon=brouillon)
     return Path(docx), convertir_en_pdf(docx, None, convertisseur)

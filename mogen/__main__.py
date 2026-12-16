@@ -25,9 +25,18 @@ DOSSIER_PRINCIPAL = Path(__file__).resolve().parent.parent
 if str(DOSSIER_PRINCIPAL) not in sys.path:
     sys.path.insert(0, str(DOSSIER_PRINCIPAL))
 
-# Import absolu (et non relatif) : ce fichier peut être exécuté directement,
-# hors de son package.
-from mogen.cli import main  # noqa: E402  (import après la mise à jour de sys.path)
+# Langue des messages (D72), fixée avant d'importer la ligne de commande :
+# rien ne doit s'afficher avant. Elle n'est réglée qu'ici, au vrai lancement,
+# et jamais dans ``cli.main`` : les tests appellent ``cli.main`` directement
+# et doivent toujours voir les messages en français, quel que soit le poste.
+# Imports absolus (et non relatifs) : ce fichier peut être exécuté
+# directement, hors de son package.
+from mogen import traduction  # noqa: E402  (import après la mise à jour de sys.path)
+from mogen.config import reglage_langue  # noqa: E402
+
+traduction.installer(traduction.resoudre_langue(reglage_langue()))
+
+from mogen.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -5,9 +5,10 @@ Rôle du module
 --------------
 Lire ``mogen.toml``, le fichier de réglages du poste, et fournir les chemins
 utiles au reste du logiciel : dossier des packs, pack utilisé par défaut,
-dossier de la bibliothèque des documents (D47), conversion PDF (D4, D52,
-D54), dossier de diffusion des révisions (D49) et apparence de l'éditeur
-(D56). **Écrire** aussi ``mogen.toml`` quand l'utilisateur change un réglage
+dossier de la bibliothèque des documents (D47) et dossiers des documents
+existants à y importer (D65), conversion PDF (D4, D52,
+D54), dossier de diffusion des révisions (D49), apparence de l'éditeur
+(D56) et langue d'affichage (D72). **Écrire** aussi ``mogen.toml`` quand l'utilisateur change un réglage
 dans Fichier › Préférences (D55, ``modifier_configuration``).
 
 Place dans l'architecture
@@ -15,8 +16,8 @@ Place dans l'architecture
 Utilisé par ``cli`` et ``gui.application`` pour trouver le pack (D32), la
 bibliothèque (D47), le moteur de conversion PDF et le dossier de diffusion ;
 par ``gui.dialogue_preferences`` pour enregistrer les préférences. Ne dépend
-que de la bibliothèque standard (``tomllib``, Python ≥ 3.11) et de
-``erreurs``.
+que de la bibliothèque standard (``tomllib``, Python ≥ 3.11), de
+``erreurs`` et de ``traduction`` (langues possibles, D72).
 
 Conventions
 -----------
@@ -46,6 +47,8 @@ Format
 
     [bibliotheque]         # facultatif (D47)
     dossier = 'D:\\ModesOperatoires'   # dossier où sont rangés les .mogen
+    dossiers_existants = ['\\\\serveur\\MO', 'Anciens']   # D65 : documents Word /
+                           # PDF existants à importer (fiches « épouvantails »)
 
     [conversion_pdf]       # facultatif (D52, D54)
     moteur = "word"        # "word" (défaut), "libreoffice" ou "docbuilder"
@@ -61,6 +64,9 @@ Format
     [interface]            # facultatif (D56)
     theme = "systeme"      # "systeme" (défaut), "clair" ou "sombre"
     taille_texte = 0       # taille du texte en points ; 0 = celle du système
+    langue = "auto"        # D72 : "auto" (défaut : langue de Windows si
+                           # disponible, sinon anglais), "fr" ou "en" ;
+                           # vaut aussi pour la ligne de commande
 
 Chemin Windows : entre apostrophes (chaîne littérale TOML), sinon chaque
 « \\ » devrait être doublé.
@@ -77,6 +83,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .erreurs import ErreurConfiguration, Position
+from .traduction import AUTOMATIQUE, _, reglages_langue
 
 #: Dossier principal de MOGen (contient mogen.bat, mogen/, python/…).
 DOSSIER_PRINCIPAL = Path(__file__).resolve().parent.parent
@@ -87,10 +94,10 @@ CHEMIN_CONFIGURATION = DOSSIER_PRINCIPAL / "mogen.toml"
 #: Clés autorisées, par section du fichier (les autres sont refusées).
 CLES_AUTORISEES = {
     "packs": {"dossier", "defaut"},
-    "bibliotheque": {"dossier"},
+    "bibliotheque": {"dossier", "dossiers_existants"},
     "conversion_pdf": {"moteur", "powershell", "libreoffice", "docbuilder", "delai"},
     "diffusion": {"dossier"},
-    "interface": {"theme", "taille_texte"},
+    "interface": {"theme", "taille_texte", "langue"},
 }
 
 #: Moteurs de conversion PDF reconnus (voir ``conversion_pdf``).
@@ -133,6 +140,15 @@ class Configuration:
                         « sombre ».
         taille_texte  : taille du texte de l'éditeur en points ; 0 = taille
                         du système.
+        dossiers_existants : dossiers où chercher les documents existants hors
+                        MOGen (Word, PDF) à importer dans la bibliothèque
+                        (D65) ; vide = aucun. Leur existence n'est pas
+                        vérifiée ici (un serveur peut être momentanément
+                        injoignable) : l'import le signale.
+        langue        : réglage de langue (D72) : « auto » ou un code de
+                        langue disponible (« fr », « en »). La langue
+                        réellement utilisée se calcule avec
+                        ``traduction.resoudre_langue``.
     """
 
     dossier_packs: Path
@@ -147,6 +163,8 @@ class Configuration:
     chemin_docbuilder: Path | None = None
     theme: str = "systeme"
     taille_texte: int = 0
+    dossiers_existants: tuple[Path, ...] = ()
+    langue: str = AUTOMATIQUE
 
     @property
     def chemin_pack_defaut(self) -> Path:
@@ -177,9 +195,9 @@ def charger_configuration(chemin: Path | None = None) -> Configuration:
     try:
         texte = chemin.read_text(encoding="utf-8-sig")
     except OSError as erreur:
-        raise ErreurConfiguration(f"lecture impossible : {erreur}", Position(nom)) from erreur
+        raise ErreurConfiguration(_("lecture impossible : {erreur}").format(erreur=erreur), Position(nom)) from erreur
     except UnicodeDecodeError as erreur:
-        raise ErreurConfiguration("le fichier n'est pas encodé en UTF-8.",
+        raise ErreurConfiguration(_("le fichier n'est pas encodé en UTF-8."),
                                   Position(nom)) from erreur
     return _configuration_depuis_texte(texte, nom, dossier_base, chemin)
 
@@ -203,19 +221,22 @@ def _configuration_depuis_texte(texte: str, nom: str, dossier_base: Path,
         # Message de tomllib : « … (at line 3, column 7) » → ligne extraite.
         trouve = re.search(r"line (\d+)", str(erreur))
         ligne = int(trouve.group(1)) if trouve else None
-        raise ErreurConfiguration(f"syntaxe TOML invalide : {erreur}",
+        raise ErreurConfiguration(_("syntaxe TOML invalide : {erreur}").format(erreur=erreur),
                                   Position(nom, ligne)) from erreur
 
     for section, valeurs in donnees.items():
         if section not in CLES_AUTORISEES:
             raise ErreurConfiguration(
-                f"section inconnue [{section}] ; sections possibles : "
-                f"{', '.join('[' + s + ']' for s in CLES_AUTORISEES)}.", Position(nom))
+                _("section inconnue [{section}] ; sections possibles : {possibles}.").format(
+                    section=section,
+                    possibles=", ".join("[" + s + "]" for s in CLES_AUTORISEES)), Position(nom))
         inconnues = set(valeurs) - CLES_AUTORISEES[section]
         if inconnues:
             raise ErreurConfiguration(
-                f"clé inconnue « {sorted(inconnues)[0]} » dans [{section}] ; clés possibles : "
-                f"{', '.join(sorted(CLES_AUTORISEES[section]))}.", Position(nom))
+                _("clé inconnue « {cle} » dans [{section}] ; clés possibles : "
+                  "{possibles}.").format(
+                    cle=sorted(inconnues)[0], section=section,
+                    possibles=", ".join(sorted(CLES_AUTORISEES[section]))), Position(nom))
 
     packs = donnees.get("packs", {})
     dossier = _texte(packs, "dossier", "packs", nom)
@@ -230,13 +251,25 @@ def _configuration_depuis_texte(texte: str, nom: str, dossier_base: Path,
         dossier_bibliotheque = _resoudre(
             _texte(bibliotheque, "dossier", "", nom, nom_section="bibliotheque"), dossier_base)
 
+    # Documents existants hors MOGen (D65) : liste de dossiers, facultative.
+    dossiers_existants: list[Path] = []
+    if "dossiers_existants" in bibliotheque:
+        valeurs = bibliotheque["dossiers_existants"]
+        if (not isinstance(valeurs, list)
+                or not all(isinstance(v, str) and v.strip() for v in valeurs)):
+            raise ErreurConfiguration(
+                _("[bibliotheque] dossiers_existants doit être une liste de chemins entre "
+                  "apostrophes, ex. dossiers_existants = ['\\\\serveur\\MO', 'D:\\Anciens']."),
+                Position(nom))
+        dossiers_existants = [_resoudre(v.strip(), dossier_base) for v in valeurs]
+
     # Conversion PDF (D52, D54) : toutes les clés sont facultatives.
     pdf = donnees.get("conversion_pdf", {})
     moteur = _texte(pdf, "moteur", "word", nom, nom_section="conversion_pdf").lower()
     if moteur not in MOTEURS_PDF:
         raise ErreurConfiguration(
-            f"[conversion_pdf] moteur « {moteur} » inconnu ; valeurs possibles : "
-            f"{', '.join(MOTEURS_PDF)}.", Position(nom))
+            _("[conversion_pdf] moteur « {moteur} » inconnu ; valeurs possibles : {possibles}.").format(
+                moteur=moteur, possibles=', '.join(MOTEURS_PDF)), Position(nom))
     powershell = _commande(_texte(pdf, "powershell", "powershell.exe", nom,
                                   nom_section="conversion_pdf"), dossier_base)
     libreoffice = None
@@ -249,8 +282,8 @@ def _configuration_depuis_texte(texte: str, nom: str, dossier_base: Path,
                                       nom_section="conversion_pdf"), dossier_base)
     delai = pdf.get("delai", 300)
     if not isinstance(delai, int) or isinstance(delai, bool) or delai <= 0:
-        raise ErreurConfiguration("[conversion_pdf] delai doit être un nombre entier de "
-                                  "secondes, positif (ex. delai = 300).", Position(nom))
+        raise ErreurConfiguration(_("[conversion_pdf] delai doit être un nombre entier de "
+                                    "secondes, positif (ex. delai = 300)."), Position(nom))
 
     # Diffusion (D49) : facultative ; sans dossier, la diffusion est refusée
     # avec un message qui renvoie à ce réglage.
@@ -266,29 +299,41 @@ def _configuration_depuis_texte(texte: str, nom: str, dossier_base: Path,
         # « Actualiser » les indexerait et chaque référence deviendrait un
         # doublon (D48) de son document courant.
         raise ErreurConfiguration(
-            "[diffusion] dossier est dans le dossier de la bibliothèque : choisissez un dossier "
-            "à part (les révisions diffusées y apparaîtraient comme des doublons de référence).",
+            _("[diffusion] dossier est dans le dossier de la bibliothèque : choisissez un "
+              "dossier à part (les révisions diffusées y apparaîtraient comme des doublons de "
+              "référence)."),
             Position(nom))
 
-    # Apparence de l'éditeur (D56) : sans effet sur la ligne de commande.
+    # Apparence de l'éditeur (D56) : sans effet sur la ligne de commande
+    # (la langue, plus bas, vaut aussi pour elle).
     interface = donnees.get("interface", {})
     theme = _texte(interface, "theme", "systeme", nom, nom_section="interface").lower()
     if theme not in THEMES:
         raise ErreurConfiguration(
-            f"[interface] theme « {theme} » inconnu ; valeurs possibles : "
-            f"{', '.join(THEMES)}.", Position(nom))
+            _("[interface] theme « {theme} » inconnu ; valeurs possibles : {possibles}.").format(
+                theme=theme, possibles=', '.join(THEMES)), Position(nom))
     taille = interface.get("taille_texte", 0)
     if (not isinstance(taille, int) or isinstance(taille, bool)
             or (taille != 0 and not TAILLE_TEXTE_MIN <= taille <= TAILLE_TEXTE_MAX)):
         raise ErreurConfiguration(
-            f"[interface] taille_texte doit être 0 (taille du système) ou un nombre entier "
-            f"de points entre {TAILLE_TEXTE_MIN} et {TAILLE_TEXTE_MAX}.", Position(nom))
+            _("[interface] taille_texte doit être 0 (taille du système) ou un nombre entier de "
+              "points entre {minimum} et {maximum}.").format(
+                minimum=TAILLE_TEXTE_MIN, maximum=TAILLE_TEXTE_MAX), Position(nom))
+    # Langue (D72) : interface ET ligne de commande, malgré le nom de la
+    # section (« interface » au sens de « ce que voit l'utilisateur »).
+    possibles = reglages_langue()
+    langue = _texte(interface, "langue", AUTOMATIQUE, nom, nom_section="interface").lower()
+    if langue not in possibles:
+        raise ErreurConfiguration(
+            _("[interface] langue « {langue} » inconnue ; valeurs possibles : {possibles}.")
+            .format(langue=langue, possibles=", ".join(possibles)), Position(nom))
 
     return Configuration(dossier_packs=dossier_packs, pack_defaut=defaut, chemin=chemin,
                          dossier_bibliotheque=dossier_bibliotheque, moteur_pdf=moteur,
                          commande_powershell=powershell, chemin_libreoffice=libreoffice,
                          delai_pdf=delai, dossier_diffusion=dossier_diffusion,
-                         chemin_docbuilder=docbuilder, theme=theme, taille_texte=taille)
+                         chemin_docbuilder=docbuilder, theme=theme, taille_texte=taille,
+                         dossiers_existants=tuple(dossiers_existants), langue=langue)
 
 
 def _resoudre(texte: str, dossier_base: Path) -> Path:
@@ -327,9 +372,31 @@ def _texte(section: dict, cle: str, defaut: str, nom_fichier: str,
     valeur = section.get(cle, defaut)
     if not isinstance(valeur, str) or not valeur.strip():
         raise ErreurConfiguration(
-            f"[{nom_section}] {cle} doit être un texte non vide entre guillemets.",
+            _("[{nom_section}] {cle} doit être un texte non vide entre guillemets.").format(
+                nom_section=nom_section, cle=cle),
             Position(nom_fichier))
     return valeur.strip()
+
+
+def reglage_langue(chemin: Path | None = None) -> str:
+    """Réglage ``langue`` de ``mogen.toml`` (D72), lu au démarrage.
+
+    Sert aux points d'entrée (``mogen/__main__.py``, ``gui/application.py``),
+    qui doivent fixer la langue **avant** d'afficher quoi que ce soit, y
+    compris le message d'un ``mogen.toml`` invalide : dans ce cas (ou fichier
+    absent), « auto » est rendu sans message ; l'erreur sera signalée ensuite
+    par la lecture normale de la configuration.
+
+    Paramètres :
+        chemin : fichier à lire ; ``None`` = ``mogen.toml`` du dossier principal.
+
+    Retour :
+        « auto » ou un code de langue.
+    """
+    try:
+        return charger_configuration(chemin).langue
+    except ErreurConfiguration:
+        return AUTOMATIQUE
 
 
 # ---------------------------------------------------------------------------
@@ -358,8 +425,11 @@ def chemin_pour_configuration(chemin: Path | str, dossier_base: Path | None = No
     return str(chemin)
 
 
-def valeur_toml(valeur: str | int | bool) -> str:
+def valeur_toml(valeur: str | int | bool | list | tuple) -> str:
     """Valeur écrite dans ``mogen.toml``.
+
+    Liste (D65, dossiers des documents existants) : sur une ligne,
+    ``['a', 'b']``, chaque élément écrit comme un texte.
 
     Texte : chaîne **littérale** entre apostrophes (les « \\ » des chemins
     Windows s'écrivent tels quels, comme dans le fichier livré) ; s'il contient
@@ -370,6 +440,8 @@ def valeur_toml(valeur: str | int | bool) -> str:
         return "true" if valeur else "false"
     if isinstance(valeur, int):
         return str(valeur)
+    if isinstance(valeur, (list, tuple)):
+        return "[" + ", ".join(valeur_toml(str(element)) for element in valeur) + "]"
     texte = str(valeur)
     if "'" not in texte and "\n" not in texte and "\r" not in texte:
         return f"'{texte}'"
@@ -390,8 +462,42 @@ def _ligne_cle(ligne: str, cle: str) -> str | None:
     return None
 
 
+def _lignes_de_suite(lignes: list[str], numero: int, fin: int) -> list[int]:
+    """Numéros des lignes qui prolongent un réglage ouvert sur la ligne ``numero``.
+
+    Seul cas en TOML : une liste ``cle = [`` écrite sur plusieurs lignes
+    (crochets non refermés). Le décompte des crochets ignore ceux des
+    chaînes simples et des commentaires, ce qui suffit pour des chemins.
+    """
+    def solde(ligne: str) -> int:
+        compte, chaine = 0, None
+        for caractere in ligne:
+            if chaine:
+                if caractere == chaine:
+                    chaine = None
+            elif caractere in "'\"":
+                chaine = caractere
+            elif caractere == "#":
+                break
+            elif caractere == "[":
+                compte += 1
+            elif caractere == "]":
+                compte -= 1
+        return compte
+
+    valeur = lignes[numero].split("=", 1)[1] if "=" in lignes[numero] else ""
+    ouverts = solde(valeur)
+    suite = []
+    j = numero + 1
+    while ouverts > 0 and j < fin:
+        suite.append(j)
+        ouverts += solde(lignes[j])
+        j += 1
+    return suite
+
+
 def remplacer_reglage(texte: str, section: str, cle: str,
-                      valeur: str | int | bool | None) -> str:
+                      valeur: str | int | bool | list | None) -> str:
     """Texte de ``mogen.toml`` avec un réglage changé, le reste intact.
 
     Règles (D55) :
@@ -435,10 +541,17 @@ def remplacer_reglage(texte: str, section: str, cle: str,
     fin = len(lignes) if fin is None else fin
     actives = [i for i in range(debut + 1, fin) if _ligne_cle(lignes[i], cle) == "active"]
     commentees = [i for i in range(debut + 1, fin) if _ligne_cle(lignes[i], cle) == "commentee"]
+    # Une liste écrite à la main sur plusieurs lignes (D65) : ses lignes de
+    # suite font partie du réglage et sont traitées avec lui.
+    suites = {i: _lignes_de_suite(lignes, i, fin) for i in actives}
     if nouvelle is None:
         for i in actives:
-            lignes[i] = "# " + lignes[i].lstrip()
+            for j in [i] + suites[i]:
+                lignes[j] = "# " + lignes[j].lstrip()
         return "\n".join(lignes)
+    for i in sorted(actives, reverse=True):
+        for j in reversed(suites[i]):
+            del lignes[j]
     if actives:
         lignes[actives[0]] = nouvelle
         for i in reversed(actives[1:]):   # doublon : TOML le refuserait de toute façon
@@ -455,7 +568,7 @@ def remplacer_reglage(texte: str, section: str, cle: str,
     return "\n".join(lignes)
 
 
-def modifier_configuration(changements: dict[tuple[str, str], str | int | bool | None],
+def modifier_configuration(changements: dict[tuple[str, str], str | int | bool | list | None],
                            chemin: Path | None = None) -> Configuration:
     """Enregistre des réglages dans ``mogen.toml`` (Fichier › Préférences, D55).
 
@@ -484,19 +597,20 @@ def modifier_configuration(changements: dict[tuple[str, str], str | int | bool |
     try:
         brut = chemin.read_bytes() if chemin.is_file() else b""
     except OSError as erreur:
-        raise ErreurConfiguration(f"lecture impossible : {erreur}", Position(nom)) from erreur
+        raise ErreurConfiguration(_("lecture impossible : {erreur}").format(erreur=erreur), Position(nom)) from erreur
     bom = brut.startswith(b"\xef\xbb\xbf")
     try:
         texte = brut.decode("utf-8-sig")
     except UnicodeDecodeError as erreur:
-        raise ErreurConfiguration("le fichier n'est pas encodé en UTF-8.",
+        raise ErreurConfiguration(_("le fichier n'est pas encodé en UTF-8."),
                                   Position(nom)) from erreur
     fin_ligne = "\r\n" if "\r\n" in texte else "\n"
     texte = texte.replace("\r\n", "\n")
     for (section, cle), valeur in changements.items():
         if section not in CLES_AUTORISEES or cle not in CLES_AUTORISEES[section]:
             # Erreur de programmation (l'interface ne propose que des clés connues).
-            raise ErreurConfiguration(f"réglage inconnu [{section}] {cle}.", Position(nom))
+            raise ErreurConfiguration(_("réglage inconnu [{section}] {cle}.").format(
+                                          section=section, cle=cle), Position(nom))
         texte = remplacer_reglage(texte, section, cle, valeur)
 
     # Contrôle avant écriture : même analyse qu'à la lecture, même dossier de
@@ -521,7 +635,8 @@ def modifier_configuration(changements: dict[tuple[str, str], str | int | bool |
             if os.path.exists(provisoire):
                 os.remove(provisoire)
     except OSError as erreur:
-        raise ErreurConfiguration(f"écriture impossible : {erreur} (fichier ouvert dans un "
-                                  "autre programme, ou dossier en lecture seule ?)",
+        raise ErreurConfiguration(_("écriture impossible : {erreur} (fichier ouvert dans un "
+                                    "autre programme, ou dossier en lecture seule ?)").format(
+                                      erreur=erreur),
                                   Position(nom)) from erreur
     return configuration

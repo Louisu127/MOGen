@@ -93,6 +93,7 @@ from pathlib import Path, PurePosixPath
 from typing import Iterable
 
 from .erreurs import Diagnostic, Diagnostics, ErreurSaisie, Position
+from .traduction import _
 
 #: Extension d'un document MOGen (D41).
 EXTENSION = ".mogen"
@@ -201,13 +202,15 @@ def chemins_figures(document) -> list[str]:
 
     Paramètres :
         document : ``modele.Document`` (non typé ici : ce module ne dépend
-                   pas du modèle, il ne lit que ``etapes[].figure.fichier``).
+                   pas du modèle, il ne lit que ``etapes[].figures[].fichier``).
 
     Retour :
-        Chemins tels qu'écrits dans le document (« images/carter.jpg »).
+        Chemins tels qu'écrits dans le document (« images/carter.jpg »), dans
+        l'ordre des étapes puis des figures (D58) ; une image utilisée deux
+        fois apparaît deux fois (sans conséquence pour l'archive).
     """
-    return [etape.figure.fichier for etape in document.etapes
-            if etape.figure is not None and etape.figure.fichier]
+    return [figure.fichier for etape in document.etapes
+            for figure in etape.figures if figure.fichier]
 
 
 # ---------------------------------------------------------------------------
@@ -224,11 +227,11 @@ def _ouvrir_zip(archive: Path) -> zipfile.ZipFile:
     try:
         return zipfile.ZipFile(archive)
     except FileNotFoundError:
-        raise ErreurSaisie(f"fichier introuvable : {archive}", position) from None
+        raise ErreurSaisie(_("fichier introuvable : {archive}").format(archive=archive), position) from None
     except (zipfile.BadZipFile, OSError) as erreur:
         raise ErreurSaisie(
-            "ce fichier n'est pas un document MOGen lisible (archive endommagée ou "
-            f"d'un autre type) : {erreur}", position) from None
+            _("ce fichier n'est pas un document MOGen lisible (archive endommagée ou d'un autre "
+              "type) : {erreur}").format(erreur=erreur), position) from None
 
 
 def _controler(zip_entree: zipfile.ZipFile, archive: Path) -> list[tuple[zipfile.ZipInfo, str]]:
@@ -248,20 +251,21 @@ def _controler(zip_entree: zipfile.ZipFile, archive: Path) -> list[tuple[zipfile
             continue
         nom = nom_dans_archive(entree.filename)
         if nom is None:
-            raise ErreurSaisie(f"archive refusée : chemin dangereux « {entree.filename} ».",
+            raise ErreurSaisie(_("archive refusée : chemin dangereux « {chemin} ».").format(
+                                   chemin=entree.filename),
                                position)
         fichiers.append((entree, nom))
     noms = {nom for _entree, nom in fichiers}
     if NOM_DOCUMENT not in noms:
-        raise ErreurSaisie(f"ce fichier n'est pas un document MOGen : « {NOM_DOCUMENT} » "
-                           "est absent de l'archive.", position)
+        raise ErreurSaisie(_("ce fichier n'est pas un document MOGen : « {document} » est "
+                             "absent de l'archive.").format(document=NOM_DOCUMENT), position)
     if NOM_VERSION in noms:
         version = _version_lue(zip_entree.read(NOM_VERSION))
         if version is not None and version > FORMAT_ARCHIVE:
             raise ErreurSaisie(
-                f"ce document a été enregistré par une version plus récente de MOGen "
-                f"(format {version}, ce MOGen lit le format {FORMAT_ARCHIVE}) : mettez "
-                "MOGen à jour pour l'ouvrir.", position)
+                _("ce document a été enregistré par une version plus récente de MOGen (format "
+                  "{version}, ce MOGen lit le format {format_lisible}) : mettez MOGen à jour "
+                  "pour l'ouvrir.").format(version=version, format_lisible=FORMAT_ARCHIVE), position)
     return fichiers
 
 
@@ -316,7 +320,8 @@ def extraire(archive: Path, dossier: Path) -> Path:
                     shutil.copyfileobj(source, cible)
             except (zipfile.BadZipFile, zlib.error) as erreur:
                 # Somme de contrôle fausse : fichier abîmé (copie interrompue…).
-                raise ErreurSaisie(f"archive endommagée : « {nom} » est illisible ({erreur}).",
+                raise ErreurSaisie(_("archive endommagée : « {nom} » est illisible ({erreur}).").format(
+                                       nom=nom, erreur=erreur),
                                    Position(archive.name)) from None
     return dossier / NOM_DOCUMENT
 
@@ -462,7 +467,8 @@ def ecrire_archive(dossier: Path, archive: Path, chemins_figures: Iterable[str])
     dossier = Path(dossier)
     document = dossier / NOM_DOCUMENT
     if not document.is_file():
-        raise FileNotFoundError(f"{NOM_DOCUMENT} absent du dossier de travail ({dossier})")
+        raise FileNotFoundError(_("{document} absent du dossier de travail ({dossier})").format(
+                                    document=NOM_DOCUMENT, dossier=dossier))
     contenu: list[tuple[str, Path | bytes]] = [(NOM_VERSION, _texte_version()),
                                                (NOM_DOCUMENT, document)]
     for nom in fichiers_a_conserver(dossier, chemins_figures):
@@ -526,17 +532,19 @@ def trouver_ancien_document(chemin: Path) -> Path:
     position = Position(dossier.name)
     if not trouves or (chemin.is_file() and chemin.resolve() not in
                        [p.resolve() for p in trouves]):
-        raise ErreurSaisie(f"aucun document MOGen (*{EXTENSION_ANCIENNE}) dans le dossier "
-                           f"{dossier}.", position)
+        raise ErreurSaisie(_("aucun document MOGen (*{extension}) dans le dossier "
+                             "{dossier}.").format(
+                               extension=EXTENSION_ANCIENNE, dossier=dossier), position)
     if len(trouves) > 1:
         noms = ", ".join(str(p.relative_to(dossier)) for p in trouves)
         raise ErreurSaisie(
-            f"conversion impossible : le dossier {dossier} contient plusieurs documents "
-            f"({noms}). Un dossier converti est envoyé à la corbeille : rangez chaque "
-            "document dans son propre dossier, puis ouvrez-les un par un.", position)
+            _("conversion impossible : le dossier {dossier} contient plusieurs documents "
+              "({noms}). Un dossier converti est envoyé à la corbeille : rangez chaque document "
+              "dans son propre dossier, puis ouvrez-les un par un.").format(
+                dossier=dossier, noms=noms), position)
     if trouves[0].parent != dossier:
-        raise ErreurSaisie(f"conversion impossible : le document doit être à la racine de "
-                           f"son dossier ({trouves[0]}).", position)
+        raise ErreurSaisie(_("conversion impossible : le document doit être à la racine de son "
+                             "dossier ({trouves}).").format(trouves=trouves[0]), position)
     return trouves[0]
 
 
@@ -574,8 +582,9 @@ def convertir_dossier(chemin: Path) -> RapportConversion:
     archive = dossier.parent / f"{dossier.name}{EXTENSION}"
     position = Position(dossier.name)
     if archive.exists():
-        raise ErreurSaisie(f"conversion impossible : {archive.name} existe déjà à côté du "
-                           "dossier. Renommez ou déplacez l'un des deux, puis recommencez.",
+        raise ErreurSaisie(_("conversion impossible : {fichier} existe déjà à côté du dossier. "
+                             "Renommez ou déplacez l'un des deux, puis recommencez.").format(
+                               fichier=archive.name),
                            position)
 
     contenu: list[tuple[str, Path]] = [(NOM_DOCUMENT, yaml)]
@@ -591,14 +600,15 @@ def convertir_dossier(chemin: Path) -> RapportConversion:
         if nom in (NOM_DOCUMENT, NOM_VERSION):
             # Nom réservé de l'archive : improbable dans un ancien dossier ;
             # on refuse plutôt que d'écraser l'un par l'autre.
-            raise ErreurSaisie(f"conversion impossible : le dossier contient déjà un fichier "
-                               f"« {nom} », nom réservé du format .mogen.", position)
+            raise ErreurSaisie(_("conversion impossible : le dossier contient déjà un fichier « "
+                                 "{nom} », nom réservé du format .mogen.").format(nom=nom), position)
         contenu.append((nom, fichier))
     homonymes = [s.name for s in sorties if (archive.parent / s.name).exists()]
     if homonymes:
         raise ErreurSaisie(
-            f"conversion impossible : {', '.join(homonymes)} existe déjà à côté du dossier ; "
-            "ce Word ou PDF devait y être déplacé. Renommez l'un des deux, puis recommencez.",
+            _("conversion impossible : {homonymes} existe déjà à côté du dossier ; ce Word ou "
+              "PDF devait y être déplacé. Renommez l'un des deux, puis recommencez.").format(
+                homonymes=', '.join(homonymes)),
             position)
 
     _ecrire_zip(archive, [(NOM_VERSION, _texte_version())] + list(contenu))
@@ -614,7 +624,7 @@ def convertir_dossier(chemin: Path) -> RapportConversion:
         shutil.move(str(sortie), str(destination))
         deplaces.append(destination)
     return RapportConversion(archive=archive, dossier=dossier,
-                             fichiers=[nom for nom, _ in contenu], deplaces=deplaces)
+                             fichiers=[nom for nom, _donnees in contenu], deplaces=deplaces)
 
 
 def _crc32(chemin: Path) -> int:
@@ -642,15 +652,15 @@ def _verifier_conversion(archive: Path, contenu: list[tuple[str, Path]]) -> None
     with _ouvrir_zip(archive) as zip_entree:
         presents = {e.filename: e for e in zip_entree.infolist()}
         if set(presents) != set(attendus) | {NOM_VERSION}:
-            raise ErreurSaisie("vérification de la conversion échouée : la liste des fichiers "
-                               "de l'archive ne correspond pas au dossier.", position)
+            raise ErreurSaisie(_("vérification de la conversion échouée : la liste des fichiers "
+                                 "de l'archive ne correspond pas au dossier."), position)
         for nom, chemin in attendus.items():
             entree = presents[nom]
             if entree.file_size != chemin.stat().st_size or entree.CRC != _crc32(chemin):
-                raise ErreurSaisie(f"vérification de la conversion échouée pour « {nom} » : "
-                                   "contenu différent de l'original.", position)
+                raise ErreurSaisie(_("vérification de la conversion échouée pour « {nom} » : "
+                                     "contenu différent de l'original.").format(nom=nom), position)
         if zip_entree.testzip() is not None:
-            raise ErreurSaisie("vérification de la conversion échouée : archive illisible.",
+            raise ErreurSaisie(_("vérification de la conversion échouée : archive illisible."),
                                position)
 
 
@@ -907,8 +917,8 @@ class Session:
         session = cls(archive, Path(racine) / cle_dossier(archive))
         session.dossier.mkdir(parents=True, exist_ok=True)
         if not session._verrou.prendre():
-            raise ErreurSaisie("ce document est déjà ouvert dans une autre fenêtre de "
-                               "MOGen : fermez-le là-bas avant de l'ouvrir ici.",
+            raise ErreurSaisie(_("ce document est déjà ouvert dans une autre fenêtre de MOGen : "
+                                 "fermez-le là-bas avant de l'ouvrir ici."),
                                Position(archive.name))
         donnees = _lire_session(session.dossier)
         meme_document = os.path.normcase(str(donnees.get("archive", ""))) == \
@@ -918,7 +928,7 @@ class Session:
         session.modifie_le = donnees.get("modifie_le") if session.recuperable else None
         if not session.recuperable and not archive.is_file():
             session._verrou.rendre()
-            raise ErreurSaisie(f"fichier introuvable : {archive}", Position(archive.name))
+            raise ErreurSaisie(_("fichier introuvable : {archive}").format(archive=archive), Position(archive.name))
         return session
 
     def preparer(self, recuperer: bool = False) -> None:

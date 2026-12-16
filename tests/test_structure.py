@@ -41,7 +41,7 @@ class TestStructureParDefaut(unittest.TestCase):
                          ("reference", "titre", "type", "revision", "auteur", "date"))
         self.assertEqual(s.metadonnees_facultatives, ("verificateur", "approbateur"))
         self.assertEqual([d.identifiant for d in s.sections],
-                         ["materiel", "outillage", "epi", "prerequis"])
+                         ["materiel", "outillage", "epi", "prerequis", "documents-reference"])
         self.assertFalse(any(d.obligatoire for d in s.sections))
         self.assertIs(s.format_revision, FormatRevision.LETTRES)
         self.assertEqual(s.section("epi").titre_defaut, "Équipements de protection individuelle")

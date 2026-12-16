@@ -2,9 +2,10 @@
 test_references.py — Références de document (D48, étape 15).
 
 Vérifie :
-- le format imposé : préfixe de 1 à 9 majuscules + numéro sur 3 chiffres,
-  sans séparateur (``analyser_reference``, ``formater_reference``,
-  ``proposer_reference``) ;
+- le format imposé (D64, remplace celui de D48) : préfixe de 2 à 4
+  majuscules + numéro de 2 ou 3 chiffres, sans séparateur ; PRO12 = PRO012
+  (``analyser_reference``, ``formater_reference``, ``proposer_reference``,
+  ``cle_reference``) ; numéro attribué sur 3 chiffres, 999 au plus ;
 - le contrôle d'un document de la bibliothèque (``controler_reference``) :
   hors format = avertissement avec proposition, doublon = erreur, rien pour
   un document rangé ailleurs ;
@@ -33,6 +34,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -42,6 +47,7 @@ from mogen.bibliotheque import (  # noqa: E402
     NOM_OPTIONS,
     Bibliotheque,
     analyser_reference,
+    cle_reference,
     formater_reference,
     prefixe_valide,
     proposer_reference,
@@ -83,30 +89,46 @@ def document_de(chemin: Path):
 class TestFormat(unittest.TestCase):
 
     def test_references_valides(self):
+        # D64 : 2 à 4 majuscules, puis 2 ou 3 chiffres.
         self.assertEqual(analyser_reference("PRO012"), ("PRO", 12))
-        self.assertEqual(analyser_reference(" A001 "), ("A", 1))
-        self.assertEqual(analyser_reference("ABCDEFGHI999"), ("ABCDEFGHI", 999))
-        self.assertEqual(analyser_reference("PRO1000"), ("PRO", 1000))  # au-delà de 999
+        self.assertEqual(analyser_reference("PRO12"), ("PRO", 12))
+        self.assertEqual(analyser_reference(" MO01 "), ("MO", 1))
+        self.assertEqual(analyser_reference("ABCD999"), ("ABCD", 999))
 
     def test_references_refusees(self):
-        for texte in ("PRO-012", "pro012", "PRO12", "PRO0012", "PRO000", "ABCDEFGHIJ001",
-                      "PRÉ012", "012", "PRO", "", None, 12):
+        for texte in ("PRO-012", "pro012", "PRO1", "PRO0012", "PRO1000", "PRO000", "PRO00",
+                      "A001", "ABCDE001", "PRÉ012", "012", "PRO", "", None, 12):
             with self.subTest(texte=texte):
                 self.assertIsNone(analyser_reference(texte))
 
     def test_formater_et_prefixe(self):
         self.assertEqual(formater_reference("PRO", 7), "PRO007")
-        self.assertEqual(formater_reference("PRO", 1234), "PRO1234")
+        self.assertEqual(formater_reference("PRO", 12), "PRO012")  # toujours 3 chiffres
+        with self.assertRaises(ValueError):
+            formater_reference("PRO", 1000)
         self.assertTrue(prefixe_valide("PRO"))
+        self.assertTrue(prefixe_valide("MO"))
+        self.assertFalse(prefixe_valide("A"))
+        self.assertFalse(prefixe_valide("ABCDE"))
         self.assertFalse(prefixe_valide("PRO012"))
         self.assertFalse(prefixe_valide("pro"))
 
     def test_proposition(self):
         self.assertEqual(proposer_reference("PRO-012"), "PRO012")
-        self.assertEqual(proposer_reference("pro 12"), "PRO012")
-        self.assertEqual(proposer_reference("MO_5"), "MO005")
+        self.assertEqual(proposer_reference("pro 12"), "PRO12")  # chiffres tapés gardés
+        self.assertEqual(proposer_reference("MO_5"), "MO005")   # un chiffre : sur 3
+        self.assertEqual(proposer_reference("PRO0012"), "PRO012")
         self.assertIsNone(proposer_reference("PRO012"))  # déjà au format
+        self.assertIsNone(proposer_reference("PRO12"))
+        self.assertIsNone(proposer_reference("PRO-1000"))  # numéro trop grand
         self.assertIsNone(proposer_reference("Carter n°12"))
+
+    def test_meme_document_avec_ou_sans_zero(self):
+        # Choix de l'auteur : PRO12 et PRO012 sont le même document.
+        self.assertEqual(cle_reference("PRO12"), cle_reference("PRO012"))
+        self.assertEqual(cle_reference("pro12"), cle_reference("PRO012"))
+        self.assertNotEqual(cle_reference("PRO12"), cle_reference("PRO120"))
+        self.assertEqual(cle_reference(" PRO-012 "), "pro-012")  # hors format : texte
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +181,16 @@ class TestControle(BaseReferences):
         self.assertEqual(len(erreurs), 1)
         self.assertIn("Presses/PRO012_carter.mogen", erreurs[0].message)
         self.assertIn("Démontage du carter de transmission", erreurs[0].message)
+
+    def test_doublon_sans_zero_devant(self):
+        # D64 : PRO12 est le même document que PRO012.
+        copie = creer_document(self.dossier / "copie.mogen", "PRO12")
+        erreurs = [d for d in self.bibliotheque.controler_reference(document_de(copie), copie)
+                   if d.est_erreur]
+        self.assertEqual(len(erreurs), 1)
+        self.assertIn("Presses/PRO012_carter.mogen", erreurs[0].message)
+        self.assertEqual(self.bibliotheque.document_portant("PRO12").chemin,
+                         "Presses/PRO012_carter.mogen")
 
     def test_document_portant(self):
         # Le document lui-même n'est pas un doublon.
@@ -236,6 +268,20 @@ class TestNumerotation(BaseReferences):
         self.bibliotheque.activer_numerotation(True)
         self.assertEqual(self.bibliotheque.prochaine_reference("PRO"), "PRO013")
 
+    def test_numero_sur_trois_chiffres_apres_deux(self):
+        # Choix de l'auteur : le numéro attribué est toujours sur 3 chiffres.
+        creer_document(self.dossier / "MO07.mogen", "MO07")
+        self.bibliotheque.activer_numerotation(True)
+        self.assertEqual(self.bibliotheque.prochaine_reference("MO"), "MO008")
+
+    def test_numeros_epuises(self):
+        creer_document(self.dossier / "DOC999.mogen", "DOC999")
+        self.bibliotheque.activer_numerotation(True)
+        self.assertIsNone(self.bibliotheque.prochaine_reference("DOC"))
+        self.assertTrue(self.bibliotheque.numeros_epuises("DOC"))
+        self.assertFalse(self.bibliotheque.numeros_epuises("PRO"))
+        self.assertFalse(self.bibliotheque.numeros_epuises("pro"))  # pas un préfixe
+
     def test_options_gardees_par_actualiser(self):
         self.bibliotheque.activer_numerotation(True)
         (self.dossier / "bibliotheque_mogen.json").write_text("{ abîmé", encoding="utf-8")
@@ -274,7 +320,7 @@ class TestLigneDeCommande(BaseReferences):
 
     def lancer(self, *arguments) -> tuple[int, str]:
         configuration = Configuration(
-            dossier_packs=Path(__file__).resolve().parent.parent / "packs",
+            dossier_packs=DOSSIER_PACKS_TEST,
             pack_defaut="exemple", dossier_bibliotheque=self.dossier)
         sortie = io.StringIO()
         with mock.patch.object(cli, "charger_configuration", return_value=configuration), \

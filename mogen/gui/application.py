@@ -14,10 +14,18 @@ proposée pour chaque travail non enregistré laissé par un arrêt brutal.
 La bibliothèque des documents (D47) est celle de ``mogen.toml`` ; son index
 est seulement lu au démarrage (le dossier n'est pas parcouru).
 
+Le logo de MOGen (D70) est posé sur l'application, et MOGen se déclare à
+Windows comme application distincte de Python (barre des tâches).
+
 L'apparence (thème clair / sombre / système, taille du texte : D56) est
 celle de ``mogen.toml``, section ``[interface]`` ; elle est appliquée
 **avant** la création de la fenêtre, pour que tout soit dessiné d'emblée
 avec les bonnes couleurs et la bonne taille de texte.
+
+La langue (D72, réglage ``langue`` de la même section) est mise en service
+**en tout premier**, juste après la création de l'application Qt : même le
+message d'un ``mogen.toml`` invalide doit être dans la bonne langue. Un
+``mogen.toml`` illisible donne la langue automatique (``config.reglage_langue``).
 
 Place dans l'architecture
 -------------------------
@@ -29,6 +37,10 @@ Conventions
   diagnostics affichés dans la fenêtre. Seul un **bug** de MOGen arrive au
   gestionnaire d'exceptions ; il affiche alors le détail technique, à
   transmettre pour correction.
+- Textes traduits (D72) : fonctions hors classe Qt, donc
+  ``QCoreApplication.translate("Application", "…")`` (contexte
+  « Application » dans le fichier de traduction), avec des champs nommés
+  remplis par ``.format`` après traduction.
 """
 
 from __future__ import annotations
@@ -37,16 +49,42 @@ import sys
 import traceback
 from pathlib import Path
 
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from .. import archive
+from .. import archive, traduction
 from ..bibliotheque import Bibliotheque
-from ..config import DOSSIER_PRINCIPAL, Configuration, charger_configuration
+from ..config import DOSSIER_PRINCIPAL, Configuration, charger_configuration, reglage_langue
 from ..erreurs import ErreurConfiguration
 from ..pack import CataloguePacks
 from .apparence import appliquer_apparence
+from .icones import logo
+from .langue import installer_langue
 from .fenetre_principale import DOSSIER_TRAVAIL, FenetrePrincipale
 from .recents import NOM_FICHIER, FichiersRecents
+
+
+#: Identifiant d'application pour la barre des tâches de Windows (D70).
+ID_APPLICATION_WINDOWS = "MOGen.Editeur"
+
+
+def declarer_application_windows() -> None:
+    """Sous Windows, donne à MOGen sa propre entrée dans la barre des tâches.
+
+    Sans cet appel, l'interface lancée par ``pythonw.exe`` est regroupée avec
+    Python et affiche **l'icône de Python** au lieu du logo de MOGen. L'appel
+    ne touche ni au registre ni au système (réglage du seul processus
+    courant) : aucun droit administrateur n'est nécessaire. Sans effet hors
+    Windows, ou si l'appel échoue (le logo reste alors celui de Python dans
+    la barre des tâches, rien d'autre ne change).
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ID_APPLICATION_WINDOWS)
+    except (AttributeError, OSError):
+        pass
 
 
 def _afficher_bug(type_exc, valeur, trace) -> None:
@@ -58,9 +96,12 @@ def _afficher_bug(type_exc, valeur, trace) -> None:
     detail = "".join(traceback.format_exception(type_exc, valeur, trace))
     if sys.stderr is not None:  # None sous pythonw.exe
         sys.stderr.write(detail)
-    boite = QMessageBox(QMessageBox.Icon.Critical, "MOGen — erreur interne",
-                        "Une erreur imprévue s'est produite (bug de MOGen).\n"
-                        "Le détail ci-dessous permet de la corriger.")
+    boite = QMessageBox(QMessageBox.Icon.Critical,
+                        QCoreApplication.translate("Application", "MOGen — erreur interne"),
+                        QCoreApplication.translate(
+                            "Application",
+                            "Une erreur imprévue s'est produite (bug de MOGen).\n"
+                            "Le détail ci-dessous permet de la corriger."))
     boite.setDetailedText(detail)
     boite.exec()
 
@@ -77,20 +118,26 @@ def charger_catalogue() -> CataloguePacks | None:
         catalogue = CataloguePacks.depuis_configuration(charger_configuration())
     except ErreurConfiguration as erreur:
         QMessageBox.warning(
-            None, "MOGen — configuration invalide",
-            f"mogen.toml n'a pas pu être lu :\n\n{erreur.diagnostics}\n\n"
-            "L'édition reste possible avec les règles par défaut ; la génération du "
-            "document Word est indisponible.")
+            None, QCoreApplication.translate("Application", "MOGen — configuration invalide"),
+            QCoreApplication.translate(
+                "Application",
+                "mogen.toml n'a pas pu être lu :\n\n{diagnostics}\n\n"
+                "L'édition reste possible avec les règles par défaut ; la génération du "
+                "document Word est indisponible.").format(diagnostics=erreur.diagnostics))
         return None
     try:
         catalogue.pack_defaut_charge()
     except ErreurConfiguration as erreur:
         QMessageBox.warning(
-            None, "MOGen — pack par défaut introuvable ou invalide",
-            f"Le pack par défaut « {catalogue.pack_defaut} » n'a pas pu être chargé :\n\n"
-            f"{erreur.diagnostics}\n\n"
-            "Les documents sans pack indiqué ne pourront pas être générés tant que "
-            "mogen.toml ou le pack ne sont pas corrigés.")
+            None, QCoreApplication.translate(
+                "Application", "MOGen — pack par défaut introuvable ou invalide"),
+            QCoreApplication.translate(
+                "Application",
+                "Le pack par défaut « {pack} » n'a pas pu être chargé :\n\n"
+                "{diagnostics}\n\n"
+                "Les documents sans pack indiqué ne pourront pas être générés tant que "
+                "mogen.toml ou le pack ne sont pas corrigés.").format(
+                    pack=catalogue.pack_defaut, diagnostics=erreur.diagnostics))
     return catalogue
 
 
@@ -107,7 +154,10 @@ def charger_bibliotheque() -> Bibliotheque | None:
         return None
     if configuration.dossier_bibliotheque is None:
         return None
-    return Bibliotheque(configuration.dossier_bibliotheque)
+    bibliotheque = Bibliotheque(configuration.dossier_bibliotheque)
+    # Dossiers des documents existants à importer (D65).
+    bibliotheque.dossiers_existants = list(configuration.dossiers_existants)
+    return bibliotheque
 
 
 def charger_reglages() -> Configuration | None:
@@ -176,9 +226,16 @@ def main(arguments: list[str] | None = None) -> int:
     if arguments is None:
         arguments = sys.argv[1:]
 
+    declarer_application_windows()  # avant toute fenêtre (barre des tâches)
     application = QApplication.instance() or QApplication([sys.argv[0]])
     application.setApplicationName("MOGen")
+    # Logo de MOGen (D70) : fenêtres, boîtes de dialogue, barre des tâches.
+    application.setWindowIcon(logo())
     sys.excepthook = _afficher_bug
+
+    # Langue (D72) en tout premier : chaque fenêtre traduit ses textes au
+    # moment où elle est construite.
+    installer_langue(application, traduction.resoudre_langue(reglage_langue()))
 
     # Apparence (D56) avant toute fenêtre, y compris les boîtes de message
     # de charger_catalogue.

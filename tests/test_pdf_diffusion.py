@@ -36,6 +36,10 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -60,7 +64,7 @@ from .exemples_mogen import (  # noqa: E402
 )
 
 APPLICATION = QApplication.instance() or QApplication([])
-PACK_EXEMPLE = DOSSIER_PRINCIPAL / "packs" / "exemple"
+PACK_EXEMPLE = DOSSIER_PACKS_TEST / "exemple"
 SOFFICE = shutil.which("soffice")
 
 
@@ -376,7 +380,7 @@ class TestLigneDeCommande(BaseTemporaire):
 
     def lancer(self, *arguments, diffusion_reglee: bool = True) -> tuple[int, str]:
         configuration = Configuration(
-            dossier_packs=DOSSIER_PRINCIPAL / "packs", pack_defaut="exemple",
+            dossier_packs=DOSSIER_PACKS_TEST, pack_defaut="exemple",
             dossier_diffusion=self.dossier / "Diffusion" if diffusion_reglee else None)
         sortie = io.StringIO()
         with mock.patch.object(cli, "charger_configuration", return_value=configuration), \
@@ -446,9 +450,9 @@ class BaseEditeur(unittest.TestCase):
 
     def fenetre(self, **options):
         options.setdefault("bibliotheque", self.bibliotheque)
-        options.setdefault("catalogue", CataloguePacks(DOSSIER_PRINCIPAL / "packs", "exemple"))
+        options.setdefault("catalogue", CataloguePacks(DOSSIER_PACKS_TEST, "exemple"))
         options.setdefault("configuration", Configuration(
-            dossier_packs=DOSSIER_PRINCIPAL / "packs", pack_defaut="exemple",
+            dossier_packs=DOSSIER_PACKS_TEST, pack_defaut="exemple",
             dossier_diffusion=self.diffusion))
         fenetre = self.contexte.fenetre(**options)
         # Moteur PDF de test (Word n'existe pas ici).
@@ -503,14 +507,15 @@ class TestPageAccueil(BaseEditeur):
         self.assertEqual(panneau.filtre_prefixe.currentText(), "FR (1)")
 
     def test_tri_par_reference(self) -> None:
-        self.ajouter("PRO999")
-        self.ajouter("PRO1000")
+        self.ajouter("PRO99")
+        self.ajouter("PRO100")
         self.bibliotheque.actualiser()
         panneau = self.fenetre().accueil.panneau_bibliotheque
         panneau.choisir_prefixe("PRO")
         panneau.tableau.sortItems(0)
-        # PRO999 avant PRO1000 : tri sur le numéro, pas sur le texte.
-        self.assertEqual(self.lignes(panneau), ["PRO999", "PRO1000"])
+        # PRO99 avant PRO100 : tri sur le numéro, pas sur le texte (D64 :
+        # numéros de 2 ou 3 chiffres).
+        self.assertEqual(self.lignes(panneau), ["PRO99", "PRO100"])
 
     def remplir_nouveau(self, fenetre, reference: str, sous_dossier: Path | None = None):
         from mogen.gui import fenetre_principale
@@ -597,7 +602,11 @@ class TestPdfEtDiffusion(BaseEditeur):
         self.assertIsNotNone(resultat, self.contexte.messages)
         self.assertTrue(resultat.pdf.is_file())
         self.assertIn("Diffuser la révision B de PRO-012", self.contexte.questions[-1])
-        self.assertIn("révision diffusée", onglet.texte_etat())
+        # État de la révision : pastille de la barre d'état depuis D71 (avant :
+        # « révision diffusée » dans le texte de la barre d'état).
+        self.assertEqual(onglet.etat_revision(), "diffusee")
+        fenetre._mettre_a_jour()
+        self.assertIn("Diffusée", fenetre.etat_revision.text())
         self.assertIsNotNone(onglet.diffusion_courante)
 
         # Première modification : question ; Annuler = rien ne change.
@@ -649,7 +658,7 @@ class TestPdfEtDiffusion(BaseEditeur):
 
     def test_diffusion_sans_dossier(self) -> None:
         fenetre = self.fenetre(configuration=Configuration(
-            dossier_packs=DOSSIER_PRINCIPAL / "packs", pack_defaut="exemple"))
+            dossier_packs=DOSSIER_PACKS_TEST, pack_defaut="exemple"))
         self.ouvrir(fenetre)
         self.assertIsNone(fenetre.diffuser_revision())
         self.assertIn("[diffusion]", self.contexte.messages[-1])

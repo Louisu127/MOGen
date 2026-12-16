@@ -3,8 +3,11 @@ exemples_mogen.py — Accès aux documents d'exemple et à l'éditeur pour les t
 
 Rôle du module
 --------------
-Depuis D41, les exemples livrés sont des archives ``.mogen``
-(``exemples/PRO-012_demontage-carter.mogen``…). Les tests ont deux besoins :
+Depuis D41, les exemples sont des archives ``.mogen``. Les tests utilisent
+leurs propres exemples, ``tests/donnees/exemples/PRO-012_demontage-carter.mogen``
+et ``PRO-099_avec-erreurs.mogen`` (anciens exemples livrés, déplacés en 1.4.2),
+avec une copie figée du pack « exemple » (``tests/donnees/packs``). Ils ont
+deux besoins :
 
 - les tests du **cœur** (lecteur, validateur, écrivain, rendu…) travaillent
   sur un dossier, comme le cœur lui-même (D42) : ils reçoivent le
@@ -43,11 +46,21 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-#: Dossier principal de MOGen et dossier des exemples (chemins relatifs, D16).
+#: Dossier principal de MOGen (chemins relatifs, D16).
 DOSSIER_PRINCIPAL = Path(__file__).resolve().parent.parent
-DOSSIER_EXEMPLES = DOSSIER_PRINCIPAL / "exemples"
 
-#: Archives d'exemple livrées.
+#: Données propres aux tests (1.4.2) : les **anciens exemples** PRO-012 et
+#: PRO-099 et une **copie figée du pack « exemple »** tel qu'il était avant la
+#: refonte des exemples livrés. Les tests en attendent le contenu exact (lignes
+#: des diagnostics, nombre d'étapes, règles du pack) ; les exemples livrés
+#: (``exemples/EXP*.mogen``) et le pack livré (``packs/exemple``) servent à la
+#: démonstration et peuvent évoluer sans casser les tests. Les exemples livrés
+#: ont leurs propres tests (``test_exemples.py``).
+DOSSIER_DONNEES = Path(__file__).resolve().parent / "donnees"
+DOSSIER_EXEMPLES = DOSSIER_DONNEES / "exemples"
+DOSSIER_PACKS_TEST = DOSSIER_DONNEES / "packs"
+
+#: Archives d'exemple des tests.
 ARCHIVE_CORRECTE = DOSSIER_EXEMPLES / "PRO-012_demontage-carter.mogen"
 ARCHIVE_FAUTIVE = DOSSIER_EXEMPLES / "PRO-099_avec-erreurs.mogen"
 
@@ -58,6 +71,43 @@ NOM_DOCUMENT = "document.yaml"
 #: Dossier temporaire partagé où les exemples sont extraits une seule fois.
 _DOSSIER_EXTRACTION = Path(tempfile.mkdtemp(prefix="mogen-exemples-"))
 atexit.register(shutil.rmtree, _DOSSIER_EXTRACTION, True)
+
+
+def configuration_de_test():
+    """Configuration des tests de la ligne de commande : packs des tests
+    (copie figée, ``DOSSIER_PACKS_TEST``), pack « exemple » par défaut, sans
+    bibliothèque ni diffusion.
+
+    Les tests ne doivent pas dépendre du ``mogen.toml`` du poste : chez
+    l'utilisateur, il désigne son propre pack par défaut (ex. le pack de
+    l'entreprise), pour lequel les exemples livrés ne sont pas écrits.
+    """
+    from mogen.config import Configuration
+    return Configuration(dossier_packs=DOSSIER_PACKS_TEST, pack_defaut="exemple")
+
+
+def lancer_cli(*arguments) -> tuple[int, str]:
+    """Lance la ligne de commande ; retourne (code de sortie, texte affiché).
+
+    La configuration est celle de ``configuration_de_test``, **sauf** si le
+    test a déjà remplacé ``mogen.cli.charger_configuration`` lui-même
+    (bibliothèque temporaire, dossier de packs temporaire…) : son
+    remplacement est alors gardé.
+    """
+    import contextlib
+    import io
+    from unittest import mock
+
+    from mogen import cli, config
+
+    sortie = io.StringIO()
+    with contextlib.ExitStack() as pile:
+        if cli.charger_configuration is config.charger_configuration:
+            pile.enter_context(mock.patch.object(
+                cli, "charger_configuration", return_value=configuration_de_test()))
+        pile.enter_context(contextlib.redirect_stdout(sortie))
+        code = cli.main([str(a) for a in arguments])
+    return code, sortie.getvalue()
 
 
 def extraire_exemple(archive: Path, destination: Path | None = None) -> Path:
@@ -150,6 +200,30 @@ def texte_archive(chemin: Path) -> str:
 #: ``document.yaml`` des exemples, extraits dans le dossier partagé (lecture seule).
 EXEMPLE_CORRECT = extraire_exemple(ARCHIVE_CORRECTE)
 EXEMPLE_FAUTIF = extraire_exemple(ARCHIVE_FAUTIVE)
+
+
+def liberer_fenetres_restantes() -> None:
+    """Détruit les fenêtres laissées en mémoire par les modules de test précédents.
+
+    À appeler dans ``setUpModule`` d'un module qui change l'apparence de
+    l'application (thème, palette, feuille de style : D56, D70). Un tel
+    changement repolit **tous** les widgets existants ; dans une série
+    complète, des centaines de fenêtres et de panneaux des modules précédents
+    sont encore en mémoire (``deleteLater`` n'est traité que par une boucle
+    d'événements, que les tests ne lancent pas) et ces modules duraient alors
+    plusieurs minutes au lieu de quelques secondes. Dans l'éditeur réel, la
+    boucle d'événements détruit ces restes au fil de l'eau.
+
+    ``hide()`` et non ``close()`` : ``close()`` demanderait d'enregistrer les
+    documents modifiés par ces tests (boîte modale).
+    """
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+
+    for fenetre in QApplication.topLevelWidgets():
+        fenetre.hide()
+        fenetre.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 class ContexteFenetre:

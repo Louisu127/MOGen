@@ -6,7 +6,8 @@ Rôle du module
 Rassembler les modifications qu'un éditeur fait sur un document : créer un
 document, ajouter, dupliquer, supprimer ou déplacer des étapes, sections et
 blocs, renommer une étape (références comprises), ajouter une révision,
-importer une image dans le dossier du document.
+importer une image dans le dossier du document (fichier choisi, glissé, ou
+image collée depuis le presse-papiers), gérer les figures d'une étape (D58).
 
 Place dans l'architecture
 -------------------------
@@ -38,6 +39,8 @@ from .erreurs import Position
 from .modele import (
     LONGUEUR_MAX_IDENTIFIANT,
     Bloc,
+    Schema,
+    TYPE_BLOC_SCHEMA,
     Document,
     Etape,
     Figure,
@@ -173,12 +176,37 @@ def copie_neuve(element):
     copie = copy.deepcopy(element)
     copie.position = Position()
     copie.source = None
-    for bloc in getattr(copie, "blocs", []):
+    blocs = getattr(copie, "blocs", None)
+    if blocs is None and hasattr(copie, "type_bloc"):
+        blocs = []  # copie d'un bloc seul : son schéma est détaché ci-dessous
+        _detacher_schema(copie)
+    for bloc in blocs:
         bloc.position = Position()
         bloc.source = None
-    if getattr(copie, "figure", None) is not None:
-        copie.figure.position = Position()
+        _detacher_schema(bloc)
+    for figure in getattr(copie, "figures", []):
+        figure.position = Position()
+        figure.source = None
+        for annotation in figure.annotations:  # D60
+            annotation.position = Position()
+            annotation.source = None
     return copie
+
+
+def _detacher_schema(bloc) -> None:
+    """Retire positions et nœuds d'origine des éléments et liaisons du schéma
+    d'un bloc copié (D68) : la copie reçoit des nœuds neufs à l'enregistrement."""
+    schema = getattr(bloc, "schema", None)
+    if schema is None:
+        return
+    for partie in (*schema.elements, *schema.liaisons):
+        partie.position = Position()
+        partie.source = None
+
+
+def nouveau_bloc_schema(schema: Schema) -> Bloc:
+    """Bloc schéma (D68) portant ``schema`` (type réservé, sans texte)."""
+    return Bloc(type_bloc=TYPE_BLOC_SCHEMA, schema=schema)
 
 
 def deplacer(liste: list, depart: int, arrivee: int) -> None:
@@ -525,11 +553,121 @@ def _memes_octets(a: Path, b: Path) -> bool:
     return a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
 
 
-def definir_figure(etape: Etape, fichier: str | None, titre: str = "") -> None:
-    """Associe une figure à une étape (``fichier=None`` : retire la figure)."""
-    if fichier is None:
-        etape.figure = None
-    elif etape.figure is None:
-        etape.figure = Figure(fichier=fichier, titre=titre)
-    else:
-        etape.figure.fichier = fichier
+def enregistrer_image_collee(dossier_document: Path, donnees: bytes,
+                             extension: str = ".png",
+                             maintenant: datetime.datetime | None = None) -> str:
+    """Enregistre une image venue du presse-papiers (ou glissée depuis une page
+    web) dans ``images/`` et retourne son chemin relatif (D58).
+
+    Le nom est fait de la date et de l'heure (« capture-20261103-142530.png »),
+    avec suffixe « -2 », « -3 »… si ce nom est déjà pris par une autre image.
+    La **même** image collée deux fois n'est pas dupliquée : le fichier déjà
+    présent est réutilisé (comme ``importer_image``).
+
+    Paramètres :
+        dossier_document : dossier du document (dossier de travail du .mogen).
+        donnees          : octets du fichier image (PNG en pratique : l'éditeur
+                           convertit l'image du presse-papiers en PNG, format
+                           sans perte que Word insère tel quel).
+        extension        : extension du fichier écrit, avec le point.
+        maintenant       : date et heure du nom (paramètre pour les tests).
+
+    Retour :
+        Chemin relatif au dossier du document, avec « / », à écrire dans
+        ``Figure.fichier``.
+
+    Exceptions :
+        OSError si l'écriture échoue.
+    """
+    maintenant = maintenant or datetime.datetime.now()
+    destination_dossier = dossier_document.resolve() / DOSSIER_IMAGES
+    destination_dossier.mkdir(parents=True, exist_ok=True)
+    # Image identique déjà collée : réutilisée (comparaison des octets, fichiers
+    # « capture-* » seulement : les autres images ont été choisies à part).
+    for existant in sorted(destination_dossier.glob(f"capture-*{extension}")):
+        if existant.stat().st_size == len(donnees) and existant.read_bytes() == donnees:
+            return existant.relative_to(dossier_document.resolve()).as_posix()
+    base = f"capture-{maintenant:%Y%m%d-%H%M%S}"
+    destination = destination_dossier / f"{base}{extension}"
+    numero = 2
+    while destination.exists():
+        destination = destination_dossier / f"{base}-{numero}{extension}"
+        numero += 1
+    destination.write_bytes(donnees)
+    return destination.relative_to(dossier_document.resolve()).as_posix()
+
+
+# ---------------------------------------------------------------------------
+# Figures d'une étape (D58)
+# ---------------------------------------------------------------------------
+
+def ajouter_figures(etape: Etape, fichiers: list[str]) -> None:
+    """Ajoute une figure par image, à la fin de la liste de l'étape.
+
+    Le titre est laissé vide : il est obligatoire (le validateur le
+    signale) et l'éditeur place le curseur dans le champ du titre.
+
+    Paramètres :
+        etape    : étape à compléter.
+        fichiers : chemins relatifs des images (« images/a.jpg »), déjà
+                   copiés dans le dossier du document.
+    """
+    for fichier in fichiers:
+        etape.figures.append(Figure(fichier=fichier))
+
+
+def changer_image_figure(etape: Etape, indice: int, fichier: str) -> None:
+    """Remplace l'image d'une figure ; son titre est gardé.
+
+    Rotation, recadrage (D59) et annotations (D60) sont **remis à zéro** :
+    ils avaient été placés sur l'ancienne photo et n'ont pas de raison de
+    convenir à la nouvelle (Ctrl+Z rétablit l'ensemble si besoin).
+    """
+    figure = etape.figures[indice]
+    figure.fichier = fichier
+    figure.rotation = 0
+    figure.recadrage = None
+    figure.annotations = []
+
+
+def tourner_recadrage(recadrage: tuple[float, float, float, float] | None,
+                      sens: int) -> tuple[float, float, float, float] | None:
+    """Recadrage exprimé dans l'image tournée d'un quart de tour de plus (D59).
+
+    Le recadrage est donné dans le repère de l'image **après** rotation ;
+    quand on tourne encore l'image, la même zone de la photo doit rester
+    gardée : ses fractions changent de repère.
+
+    Paramètres :
+        recadrage : (gauche, haut, droite, bas) ou ``None`` (image entière).
+        sens      : +1 = quart de tour horaire, -1 = antihoraire.
+
+    Retour :
+        Le recadrage dans le nouveau repère (``None`` reste ``None``).
+
+    Exemple : la moitié gauche (0, 0, 0.5, 1), après un quart de tour
+    horaire, devient la moitié haute (0, 0, 1, 0.5).
+    """
+    if recadrage is None:
+        return None
+    gauche, haut, droite, bas = recadrage
+    if sens > 0:
+        # Horaire : un point (x, y) va en (1 - y, x).
+        return 1 - bas, gauche, 1 - haut, droite
+    # Antihoraire : un point (x, y) va en (y, 1 - x).
+    return haut, 1 - droite, bas, 1 - gauche
+
+
+def tourner_figure(figure: Figure, sens: int) -> None:
+    """Tourne une figure d'un quart de tour (+1 horaire, -1 antihoraire), D59.
+
+    Le recadrage suit la rotation (la même zone de la photo reste gardée).
+    """
+    figure.rotation = (figure.rotation + 90 * (1 if sens > 0 else -1)) % 360
+    figure.recadrage = tourner_recadrage(figure.recadrage, sens)
+
+
+def retirer_figure(etape: Etape, indice: int) -> None:
+    """Retire une figure de l'étape (l'image reste dans le dossier de travail
+    jusqu'à l'enregistrement, D43 : Ctrl+Z la retrouve)."""
+    del etape.figures[indice]

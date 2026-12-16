@@ -5,9 +5,9 @@ rem
 rem Emplacement : dossier principal de MOGen, a cote de mogen\ et python\.
 rem
 rem Usage (invite de commandes ouverte dans le dossier MOGen) :
-rem   mogen.bat verifier exemples\PRO-012_demontage-carter.mogen
+rem   mogen.bat verifier exemples\EXP001_remplacement-du-joint-de-carter.mogen
 rem   mogen.bat verifier mon_document.mogen --detail
-rem   mogen.bat generer exemples\PRO-012_demontage-carter.mogen
+rem   mogen.bat generer exemples\EXP001_remplacement-du-joint-de-carter.mogen
 rem   (un ancien mon_document.mogen.yaml est encore accepte en lecture)
 rem   mogen.bat                  (affiche l'aide)
 rem Les chemins de fichiers donnes en argument sont relatifs au dossier

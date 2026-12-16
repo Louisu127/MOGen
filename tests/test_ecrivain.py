@@ -148,11 +148,11 @@ class TestFidelite(unittest.TestCase):
     def test_suppressions(self):
         resultat = lire_fichier(EXEMPLES[0])
         document = resultat.document
-        document.etapes[1].figure = None
+        document.etapes[1].figures.clear()
         edition.definir_metadonnee(document, "verificateur", "")
         document.sections.pop(0)
         relu = lire_texte(texte_yaml(document, resultat.source)).document
-        self.assertIsNone(relu.etapes[1].figure)
+        self.assertEqual(relu.etapes[1].figures, [])
         self.assertNotIn("verificateur", relu.metadonnees.valeurs)
         self.assertEqual([s.identifiant for s in relu.sections], ["epi"])
 

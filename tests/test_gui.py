@@ -17,6 +17,10 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
 
 from mogen.balisage import fusionner_segments
 from mogen.modele import Document, Etape, Reference, Segment, Style
@@ -105,7 +109,7 @@ class TestConversionTexte(unittest.TestCase):
                 self.assertEqual(self.aller_retour(contenu), fusionner_segments(contenu))
 
     def test_mise_en_forme_non_autorisee_ignoree(self):
-        """Police, taille, couleur collées depuis ailleurs n'entrent pas dans le modèle."""
+        """Police et taille n'entrent pas dans le modèle ; la couleur, si (D66)."""
         from mogen.gui.conversion_texte import lire_document
         document_qt = QTextDocument()
         fmt = QTextCharFormat()
@@ -114,7 +118,7 @@ class TestConversionTexte(unittest.TestCase):
         fmt.setForeground(QColor("red"))
         fmt.setFontWeight(QFont.Weight.Bold)
         QTextCursor(document_qt).insertText("texte", fmt)
-        self.assertEqual(lire_document(document_qt), [Segment("texte", frozenset({G}))])
+        self.assertEqual(lire_document(document_qt), [Segment("texte", frozenset({G}), "#FF0000")])
 
     def test_paragraphes_qt_deviennent_retours_a_la_ligne(self):
         from mogen.gui.conversion_texte import lire_document
@@ -328,7 +332,7 @@ class TestEdition(unittest.TestCase):
             self.panneau().champ_titre.textEdited.emit(texte)
         self.assertTrue(self.onglet.est_modifie)
         self.assertTrue(self.fenetre.windowTitle().endswith("*"))
-        self.assertIn("1. Contrôler", self.onglet.arbre.currentItem().text(0))
+        self.assertIn("Étape 1 · Contrôler", self.onglet.arbre.currentItem().text(0))
         self.fenetre.action_annuler.trigger()
         self.assertEqual(self.onglet.document.etapes[0].titre, "Consigner la machine")
         self.assertFalse(self.onglet.est_modifie)
@@ -424,7 +428,7 @@ class TestGenerationWord(unittest.TestCase):
         # Chaque archive dans son dossier : le Word est écrit à côté (D41).
         self.correct = self.contexte.copie(EXEMPLE_CORRECT)
         self.fautif = copier_ailleurs(self.contexte, EXEMPLE_FAUTIF, "fautif")
-        dossier_packs = Path(__file__).resolve().parent.parent / "packs"
+        dossier_packs = DOSSIER_PACKS_TEST
         self.fenetre = self.contexte.fenetre(
             catalogue=CataloguePacks(dossier_packs, "exemple"))
 
@@ -471,7 +475,7 @@ class TestPackParDocument(unittest.TestCase):
         self.contexte = ContexteFenetre(self)
         self.racine = self.contexte.dossier
         packs = self.racine / "packs"
-        source = Path(__file__).resolve().parent.parent / "packs" / "exemple"
+        source = DOSSIER_PACKS_TEST / "exemple"
         shutil.copytree(source, packs / "exemple")
         shutil.copytree(source, packs / "procedure")
         structure = packs / "procedure" / "structure.yaml"

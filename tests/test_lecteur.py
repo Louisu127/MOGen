@@ -65,9 +65,9 @@ class TestExemples(unittest.TestCase):
                          ["consignation", "demontage-carter"])
         etape = document.etapes[1]
         self.assertEqual(etape.references, [Reference("consignation")])
-        self.assertEqual(etape.figure.titre, "Carter vu de face")
+        self.assertEqual([f.titre for f in etape.figures], ["Carter vu de face"])
         # Les images se retrouvent depuis le dossier du document.
-        self.assertEqual(document.chemin_figure(etape.figure),
+        self.assertEqual(document.chemin_figure(etape.figures[0]),
                          EXEMPLE_CORRECT.parent / "images" / "carter.jpg")
 
     def test_bloc_litteral(self):
@@ -99,7 +99,7 @@ class TestForme(unittest.TestCase):
         """)
         self.assertFalse(resultat.diagnostics)
         etape = resultat.document.etapes[0]
-        self.assertEqual((etape.titre, etape.blocs, etape.figure), ("", [], None))
+        self.assertEqual((etape.titre, etape.blocs, etape.figures), ("", [], []))
 
     def test_cles_inconnues(self):
         resultat = lire("""
@@ -155,7 +155,7 @@ class TestForme(unittest.TestCase):
                 figure: images/a.jpg
         """)
         self.assertIn("fichier:", resultat.diagnostics.erreurs[0].message)
-        self.assertIsNone(resultat.document.etapes[0].figure)
+        self.assertEqual(resultat.document.etapes[0].figures, [])
 
     def test_valeurs_converties_en_types_python(self):
         resultat = lire("""
@@ -202,6 +202,37 @@ class TestRevisionsEtDates(unittest.TestCase):
         self.assertIsNone(historique[1].date)
         self.assertIsNone(historique[2].date)  # absente : pas d'erreur ici
         self.assertEqual(messages(resultat)[0][:24], "6 : date illisible « 02/")
+
+    def test_date_inexistante(self):
+        """Forme AAAA-MM-JJ mais date impossible : diagnostic avec sa ligne, pas
+        d'exception brute de ruamel.yaml (défaut de la 1.4.1 : ValueError
+        « month must be in 1..12 », trouvé en écrivant l'exemple EXP099)."""
+        resultat = lire("""
+            metadonnees:
+              date: 2026-02-30
+            historique:
+              - revision: A
+                date: 2026-13-45
+        """)
+        self.assertIsNone(resultat.document.historique[0].date)
+        self.assertEqual(messages(resultat), [
+            "6 : date illisible « 2026-13-45 » dans la ligne 1 de l'historique : "
+            "utilisez le format AAAA-MM-JJ (ex. 2026-10-27)."])
+        # Date du document : lue comme texte, signalée par le validateur.
+        self.assertEqual(str(resultat.document.metadonnees.valeurs["date"]), "2026-02-30")
+
+    def test_date_inexistante_reecrite_telle_quelle(self):
+        """Réécriture fidèle (D26) : la date impossible reste sans guillemets."""
+        from mogen.ecrivain import texte_yaml
+        texte = textwrap.dedent("""\
+            metadonnees:
+              titre: Essai
+              date: 2026-02-30
+        """)
+        resultat = lire_texte(texte, "t.yaml")
+        self.assertEqual(texte_yaml(resultat.document, resultat.source), texte)
+        resultat.document.metadonnees.valeurs["titre"] = "Autre"
+        self.assertIn("  date: 2026-02-30\n", texte_yaml(resultat.document, resultat.source))
 
 
 @unittest.skipUnless(RUAMEL, RAISON_SAUT)

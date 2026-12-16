@@ -22,7 +22,11 @@ except ImportError:
     RUAMEL = False
 
 DOSSIER_PRINCIPAL = Path(__file__).resolve().parent.parent
-PACK_EXEMPLE = DOSSIER_PRINCIPAL / "packs" / "exemple"
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
+PACK_EXEMPLE = DOSSIER_PACKS_TEST / "exemple"
 #: Exemple PRO-012 : ``document.yaml`` extrait (cœur, D42) et archive (ligne
 #: de commande, D46).
 from tests.exemples_mogen import (  # noqa: E402

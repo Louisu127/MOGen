@@ -1,0 +1,17 @@
+<!-- Logo de MOGen (D70) : feuille à étapes numérotées sur fond sarcelle.
+     Dessin propre au projet. Couleurs fixes (pas de currentColor) : le logo
+     garde son aspect dans les deux thèmes. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0e7c86"/>
+  <!-- feuille, coin replié en haut à droite -->
+  <path d="M17 11 h22 l9 9 v31 a3 3 0 0 1 -3 3 h-28 a3 3 0 0 1 -3 -3 v-37 a3 3 0 0 1 3 -3 z"
+        fill="#ffffff"/>
+  <path d="M39 11 v6 a3 3 0 0 0 3 3 h6 z" fill="#b8e0e3"/>
+  <!-- trois étapes : pastille numérotée + ligne de texte -->
+  <circle cx="22" cy="27" r="3.6" fill="#0e7c86"/>
+  <rect x="28" y="25.2" width="14" height="3.6" rx="1.8" fill="#9aa5b1"/>
+  <circle cx="22" cy="37" r="3.6" fill="#0e7c86"/>
+  <rect x="28" y="35.2" width="12" height="3.6" rx="1.8" fill="#9aa5b1"/>
+  <circle cx="22" cy="47" r="3.6" fill="#3fb8c1"/>
+  <rect x="28" y="45.2" width="10" height="3.6" rx="1.8" fill="#9aa5b1"/>
+</svg>

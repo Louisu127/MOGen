@@ -1,0 +1,2477 @@
+# English translations for MOGen.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the MOGen project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: MOGen 1.8.0\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-11-09 12:44+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: mogen/archive.py:230 mogen/archive.py:931
+#, python-brace-format
+msgid "fichier introuvable : {archive}"
+msgstr "file not found: {archive}"
+
+#: mogen/archive.py:233
+#, python-brace-format
+msgid "ce fichier n'est pas un document MOGen lisible (archive endommagée ou d'un autre type) : {erreur}"
+msgstr "this file is not a readable MOGen document (damaged archive or another file type): {erreur}"
+
+#: mogen/archive.py:254 mogen/pack.py:1208
+#, python-brace-format
+msgid "archive refusée : chemin dangereux « {chemin} »."
+msgstr "archive rejected: unsafe path “{chemin}”."
+
+#: mogen/archive.py:260
+#, python-brace-format
+msgid "ce fichier n'est pas un document MOGen : « {document} » est absent de l'archive."
+msgstr "this file is not a MOGen document: “{document}” is missing from the archive."
+
+#: mogen/archive.py:266
+#, python-brace-format
+msgid ""
+"ce document a été enregistré par une version plus récente de MOGen (format {version}, ce MOGen "
+"lit le format {format_lisible}) : mettez MOGen à jour pour l'ouvrir."
+msgstr ""
+"this document was saved by a newer version of MOGen (format {version}, this MOGen reads format "
+"{format_lisible}): update MOGen to open it."
+
+#: mogen/archive.py:323
+#, python-brace-format
+msgid "archive endommagée : « {nom} » est illisible ({erreur})."
+msgstr "damaged archive: “{nom}” cannot be read ({erreur})."
+
+#: mogen/archive.py:470
+#, python-brace-format
+msgid "{document} absent du dossier de travail ({dossier})"
+msgstr "{document} missing from the working folder ({dossier})"
+
+#: mogen/archive.py:535
+#, python-brace-format
+msgid "aucun document MOGen (*{extension}) dans le dossier {dossier}."
+msgstr "no MOGen document (*{extension}) in the folder {dossier}."
+
+#: mogen/archive.py:541
+#, python-brace-format
+msgid ""
+"conversion impossible : le dossier {dossier} contient plusieurs documents ({noms}). Un dossier "
+"converti est envoyé à la corbeille : rangez chaque document dans son propre dossier, puis ouvrez-"
+"les un par un."
+msgstr ""
+"conversion impossible: the folder {dossier} contains several documents ({noms}). A converted "
+"folder is sent to the Recycle Bin: put each document in its own folder, then open them one by "
+"one."
+
+#: mogen/archive.py:546
+#, python-brace-format
+msgid "conversion impossible : le document doit être à la racine de son dossier ({trouves})."
+msgstr "conversion impossible: the document must be at the root of its folder ({trouves})."
+
+#: mogen/archive.py:585
+#, python-brace-format
+msgid ""
+"conversion impossible : {fichier} existe déjà à côté du dossier. Renommez ou déplacez l'un des "
+"deux, puis recommencez."
+msgstr ""
+"conversion impossible: {fichier} already exists next to the folder. Rename or move one of them, "
+"then try again."
+
+#: mogen/archive.py:603
+#, python-brace-format
+msgid ""
+"conversion impossible : le dossier contient déjà un fichier « {nom} », nom réservé du format "
+".mogen."
+msgstr ""
+"conversion impossible: the folder already contains a file “{nom}”, a name reserved by the .mogen "
+"format."
+
+#: mogen/archive.py:609
+#, python-brace-format
+msgid ""
+"conversion impossible : {homonymes} existe déjà à côté du dossier ; ce Word ou PDF devait y être "
+"déplacé. Renommez l'un des deux, puis recommencez."
+msgstr ""
+"conversion impossible: {homonymes} already exists next to the folder; this Word or PDF file was "
+"to be moved there. Rename one of them, then try again."
+
+#: mogen/archive.py:655
+msgid ""
+"vérification de la conversion échouée : la liste des fichiers de l'archive ne correspond pas au "
+"dossier."
+msgstr "conversion check failed: the list of files in the archive does not match the folder."
+
+#: mogen/archive.py:660
+#, python-brace-format
+msgid "vérification de la conversion échouée pour « {nom} » : contenu différent de l'original."
+msgstr "conversion check failed for “{nom}”: content differs from the original."
+
+#: mogen/archive.py:663
+msgid "vérification de la conversion échouée : archive illisible."
+msgstr "conversion check failed: unreadable archive."
+
+#: mogen/archive.py:920
+msgid ""
+"ce document est déjà ouvert dans une autre fenêtre de MOGen : fermez-le là-bas avant de l'ouvrir "
+"ici."
+msgstr "this document is already open in another MOGen window: close it there before opening it here."
+
+#: mogen/balisage.py:163
+msgid "en gras"
+msgstr "in bold"
+
+#: mogen/balisage.py:164
+msgid "en italique"
+msgstr "in italics"
+
+#: mogen/balisage.py:165
+msgid "souligné"
+msgstr "underlined"
+
+#: mogen/balisage.py:166
+msgid "en exposant"
+msgstr "in superscript"
+
+#: mogen/balisage.py:167
+msgid "en indice"
+msgstr "in subscript"
+
+#: mogen/balisage.py:266
+msgid ""
+"référence non fermée : « [[ » sans « ]] » correspondant. Fermez la référence, ou écrivez « \\[\\["
+" » pour obtenir des crochets."
+msgstr ""
+"unclosed reference: “[[” without a matching “]]”. Close the reference, or write “\\[\\[” to get "
+"brackets."
+
+#: mogen/balisage.py:281
+#, python-brace-format
+msgid ""
+"référence mal formée « {texte} » : la forme attendue est [[etape:identifiant]] ou "
+"[[doc:REFERENCE]]."
+msgstr "malformed reference “{texte}”: the expected form is [[etape:identifier]] or [[doc:REFERENCE]]."
+
+#: mogen/balisage.py:314
+msgid "exposant et indice ne peuvent pas être combinés sur le même texte."
+msgstr "superscript and subscript cannot be combined on the same text."
+
+#: mogen/balisage.py:334
+#, python-brace-format
+msgid ""
+"le passage en couleur ouvert par « {{{couleur}}} » n'est jamais fermé : ajoutez « {{/}} » à la "
+"fin du passage."
+msgstr ""
+"the coloured passage opened by “{{{couleur}}}” is never closed: add “{{/}}” at the end of the "
+"passage."
+
+#: mogen/balisage.py:342
+#, python-brace-format
+msgid ""
+"le passage {style} ouvert par « {jeton} » n'est jamais fermé : ajoutez « {jeton} » à la fin du "
+"passage, ou écrivez « {jeton_echappe} » pour obtenir le symbole lui-même."
+msgstr ""
+"the passage {style} opened by “{jeton}” is never closed: add “{jeton}” at the end of the passage,"
+" or write “{jeton_echappe}” to get the symbol itself."
+
+#: mogen/bibliotheque.py:164
+msgid "2 à 4 lettres majuscules puis un numéro de 2 ou 3 chiffres, sans séparateur (ex. PRO012 ou PRO12)"
+msgstr ""
+"2 to 4 capital letters followed by a 2- or 3-digit number, without separator (e.g. PRO012 or "
+"PRO12)"
+
+#: mogen/bibliotheque.py:398
+msgid "document.yaml n'est pas encodé en UTF-8."
+msgstr "document.yaml is not encoded in UTF-8."
+
+#: mogen/bibliotheque.py:413
+#, python-brace-format
+msgid "du document existant « {titre} » (hors MOGen, fiche {chemin})"
+msgstr "of the existing document “{titre}” (outside MOGen, record {chemin})"
+
+#: mogen/bibliotheque.py:415
+#, python-brace-format
+msgid "du document existant (hors MOGen, fiche {chemin})"
+msgstr "of the existing document (outside MOGen, record {chemin})"
+
+#: mogen/bibliotheque.py:417
+#, python-brace-format
+msgid "de {chemin} (« {titre} »)"
+msgstr "of {chemin} (“{titre}”)"
+
+#: mogen/bibliotheque.py:418
+#, python-brace-format
+msgid "de {chemin}"
+msgstr "of {chemin}"
+
+#: mogen/bibliotheque.py:447
+#, python-brace-format
+msgid "{n} ajouté"
+msgid_plural "{n} ajoutés"
+msgstr[0] "{n} added"
+msgstr[1] "{n} added"
+
+#: mogen/bibliotheque.py:448
+#, python-brace-format
+msgid "{n} mis à jour"
+msgid_plural "{n} mis à jour"
+msgstr[0] "{n} updated"
+msgstr[1] "{n} updated"
+
+#: mogen/bibliotheque.py:450
+#, python-brace-format
+msgid "{n} retiré"
+msgid_plural "{n} retirés"
+msgstr[0] "{n} removed"
+msgstr[1] "{n} removed"
+
+#: mogen/bibliotheque.py:451
+#, python-brace-format
+msgid "{n} illisible"
+msgid_plural "{n} illisibles"
+msgstr[0] "{n} unreadable"
+msgstr[1] "{n} unreadable"
+
+#: mogen/bibliotheque.py:455 mogen/cli.py:658
+#, python-brace-format
+msgid "{n} document"
+msgid_plural "{n} documents"
+msgstr[0] "{n} document"
+msgstr[1] "{n} documents"
+
+#. bilan d'actualisation, « 12 documents (2 ajoutés, 1 retiré) ».
+#: mogen/bibliotheque.py:458
+#, python-brace-format
+msgid "{documents} ({details})."
+msgstr "{documents} ({details})."
+
+#: mogen/bibliotheque.py:459 mogen/existants.py:487
+msgid ", "
+msgstr ", "
+
+#: mogen/bibliotheque.py:460
+#, python-brace-format
+msgid "{documents}, index à jour."
+msgstr "{documents}, index up to date."
+
+#: mogen/bibliotheque.py:560
+#, python-brace-format
+msgid "dossier de la bibliothèque introuvable : {dossier}"
+msgstr "library folder not found: {dossier}"
+
+#: mogen/bibliotheque.py:568
+#, python-brace-format
+msgid "index illisible ({index} : {erreur}) ; « Actualiser » le reconstruit."
+msgstr "unreadable index ({index}: {erreur}); “Refresh” rebuilds it."
+
+#: mogen/bibliotheque.py:573
+#, python-brace-format
+msgid "index d'un format inconnu ({index}, format {version}) ; « Actualiser » le reconstruit."
+msgstr "index in an unknown format ({index}, format {version}); “Refresh” rebuilds it."
+
+#: mogen/bibliotheque.py:597
+#, python-brace-format
+msgid ""
+"options de la bibliothèque illisibles ({fichier} : {erreur}) ; numérotation automatique "
+"désactivée."
+msgstr "unreadable library options ({fichier}: {erreur}); automatic numbering disabled."
+
+#: mogen/bibliotheque.py:603
+#, python-brace-format
+msgid ""
+"options de la bibliothèque d'un format inconnu ({fichier}, format {version}) ; numérotation "
+"automatique désactivée."
+msgstr "library options in an unknown format ({fichier}, format {version}); automatic numbering disabled."
+
+#: mogen/bibliotheque.py:820
+#, python-brace-format
+msgid "dossier de la bibliothèque introuvable : {dossier} (voir [bibliotheque] dans mogen.toml)."
+msgstr "library folder not found: {dossier} (see [bibliotheque] in mogen.toml)."
+
+#: mogen/bibliotheque.py:936
+#, python-brace-format
+msgid "la référence « {reference} » ne suit pas le format de la bibliothèque : {format}."
+msgstr "the reference “{reference}” does not follow the library format: {format}."
+
+#: mogen/bibliotheque.py:939
+#, python-brace-format
+msgid ""
+"la référence « {reference} » ne suit pas le format de la bibliothèque : {format} ; proposition : "
+"{proposition}."
+msgstr ""
+"the reference “{reference}” does not follow the library format: {format}; suggestion: "
+"{proposition}."
+
+#: mogen/bibliotheque.py:947
+#, python-brace-format
+msgid "la référence « {reference} » est déjà celle {document} ; l'enregistrement sera refusé."
+msgstr "the reference “{reference}” is already that {document}; saving will be refused."
+
+#: mogen/bibliotheque.py:986
+#, python-brace-format
+msgid ""
+"document cité « {cite} » introuvable dans la bibliothèque (référence inconnue, ou document pas "
+"encore rangé ; « Actualiser » relit le dossier)."
+msgstr ""
+"cited document “{cite}” not found in the library (unknown reference, or document not filed yet; "
+"“Refresh” reads the folder again)."
+
+#: mogen/bibliotheque.py:1074
+#, python-brace-format
+msgid "dossier de la bibliothèque introuvable : {dossier}."
+msgstr "library folder not found: {dossier}."
+
+#: mogen/cli.py:149
+msgid "MOGen — générateur de modes opératoires et procédures."
+msgstr "MOGen — work instruction and procedure generator."
+
+#: mogen/cli.py:151
+msgid "commandes"
+msgstr "commands"
+
+#: mogen/cli.py:151
+msgid "COMMANDE"
+msgstr "COMMAND"
+
+#: mogen/cli.py:155
+msgid "contrôler un fichier source sans générer de document"
+msgstr "check a source file without producing a document"
+
+#: mogen/cli.py:156
+msgid "Lit un document .mogen (ou un ancien .mogen.yaml) et signale les problèmes trouvés."
+msgstr "Reads a .mogen document (or an old .mogen.yaml) and reports the problems found."
+
+#: mogen/cli.py:159 mogen/cli.py:172
+msgid "chemin du document .mogen (ou .mogen.yaml)"
+msgstr "path of the .mogen document (or .mogen.yaml)"
+
+#: mogen/cli.py:162
+msgid "afficher aussi le document tel que MOGen l'a compris"
+msgstr "also display the document as MOGen understood it"
+
+#: mogen/cli.py:169
+msgid "produire le document Word d'un fichier source"
+msgstr "produce the Word document of a source file"
+
+#: mogen/cli.py:170
+msgid "Vérifie le fichier puis produit le document Word avec le pack."
+msgstr "Checks the file then produces the Word document with the pack."
+
+#: mogen/cli.py:173
+msgid "FICHIER.docx"
+msgstr "FILE.docx"
+
+#: mogen/cli.py:174
+msgid "document à écrire (défaut : <référence>_<révision>.docx à côté du document)"
+msgstr "document to write (default: <reference>_<revision>.docx next to the document)"
+
+#: mogen/cli.py:177
+msgid "produire aussi le PDF, à côté du Word (moteur de mogen.toml)"
+msgstr "also produce the PDF, next to the Word file (engine from mogen.toml)"
+
+#: mogen/cli.py:183
+msgid "diffuser la révision courante (Word, PDF et copie figée)"
+msgstr "release the current revision (Word, PDF and frozen copy)"
+
+#: mogen/cli.py:184
+msgid ""
+"Range la révision courante dans le dossier de diffusion de mogen.toml : Word et PDF officiels et "
+"copie figée du document, en lecture seule."
+msgstr ""
+"Files the current revision in the release folder of mogen.toml: official Word and PDF files and a"
+" frozen copy of the document, read-only."
+
+#: mogen/cli.py:187
+msgid "chemin du document .mogen"
+msgstr "path of the .mogen document"
+
+#: mogen/cli.py:191
+msgid "vérifier, exporter ou importer un pack"
+msgstr "check, export or import a pack"
+
+#: mogen/cli.py:192
+msgid "Gestion des packs (modèle Word + structure)."
+msgstr "Pack management (Word template + structure)."
+
+#: mogen/cli.py:193 mogen/cli.py:217
+msgid "actions"
+msgstr "actions"
+
+#: mogen/cli.py:193 mogen/cli.py:217
+msgid "ACTION"
+msgstr "ACTION"
+
+#: mogen/cli.py:196
+msgid "contrôler un pack"
+msgstr "check a pack"
+
+#: mogen/cli.py:198
+msgid "dossier du pack (défaut : pack de mogen.toml)"
+msgstr "pack folder (default: pack from mogen.toml)"
+
+#: mogen/cli.py:201
+msgid "écrire un pack dans un .zip"
+msgstr "write a pack to a .zip file"
+
+#: mogen/cli.py:202
+msgid "dossier du pack"
+msgstr "pack folder"
+
+#: mogen/cli.py:203
+msgid "fichier .zip à créer"
+msgstr ".zip file to create"
+
+#: mogen/cli.py:207
+msgid "installer un pack depuis un .zip dans le dossier des packs"
+msgstr "install a pack from a .zip file into the packs folder"
+
+#: mogen/cli.py:208
+msgid "fichier .zip"
+msgstr ".zip file"
+
+#: mogen/cli.py:209
+msgid "nom du pack installé (défaut : nom de l'archive)"
+msgstr "name of the installed pack (default: name of the archive)"
+
+#: mogen/cli.py:211
+msgid "remplacer un pack existant du même nom"
+msgstr "replace an existing pack with the same name"
+
+#: mogen/cli.py:215
+msgid "lister, actualiser la bibliothèque des documents ; numérotation"
+msgstr "list or refresh the document library; numbering"
+
+#: mogen/cli.py:216
+msgid "Bibliothèque des documents (dossier [bibliotheque] de mogen.toml)."
+msgstr "Document library ([bibliotheque] folder of mogen.toml)."
+
+#: mogen/cli.py:221
+msgid "lister les documents de l'index"
+msgstr "list the documents in the index"
+
+#: mogen/cli.py:223
+msgid "mots à chercher (référence, titre, dossier)"
+msgstr "words to search for (reference, title, folder)"
+
+#: mogen/cli.py:226
+msgid "reparcourir le dossier et mettre l'index à jour"
+msgstr "scan the folder again and update the index"
+
+#: mogen/cli.py:229
+msgid "importer les documents existants (Word, PDF) de dossiers_existants"
+msgstr "import the existing documents (Word, PDF) from dossiers_existants"
+
+#: mogen/cli.py:232
+msgid "voir, activer ou désactiver la numérotation automatique"
+msgstr "view, enable or disable automatic numbering"
+
+#: mogen/cli.py:234
+msgid "oui = activer, non = désactiver"
+msgstr "oui = enable, non = disable"
+
+#: mogen/cli.py:242
+msgid "DOSSIER"
+msgstr "FOLDER"
+
+#: mogen/cli.py:243
+msgid ""
+"dossier d'un pack à utiliser à la place de celui du document (défaut : clé « pack: » du document,"
+" sinon pack de mogen.toml)"
+msgstr ""
+"folder of a pack to use instead of the document's one (default: “pack:” key of the document, "
+"otherwise pack from mogen.toml)"
+
+#: mogen/cli.py:377
+#, python-brace-format
+msgid "bibliothèque manquante pour Word ({module}) : lancez installer_dependances.bat."
+msgstr "library missing for Word ({module}): run installer_dependances.bat."
+
+#: mogen/cli.py:396
+#, python-brace-format
+msgid "Génération refusée : {bilan}"
+msgstr "Generation refused: {bilan}"
+
+#: mogen/cli.py:411
+msgid "Génération refusée."
+msgstr "Generation refused."
+
+#: mogen/cli.py:416
+msgid " — brouillon (révision non diffusée)"
+msgstr " — draft (revision not released)"
+
+#: mogen/cli.py:417
+#, python-brace-format
+msgid "Document Word écrit : {chemin} (pack « {nom} »){mention}."
+msgstr "Word document written: {chemin} (pack “{nom}”){mention}."
+
+#: mogen/cli.py:421
+#, python-brace-format
+msgid "Conversion en PDF ({nom})…"
+msgstr "Converting to PDF ({nom})…"
+
+#: mogen/cli.py:423
+#, python-brace-format
+msgid "PDF écrit : {pdf}"
+msgstr "PDF written: {pdf}"
+
+#: mogen/cli.py:461
+#, python-brace-format
+msgid ""
+"{fichier} : seul un document .mogen peut être diffusé ; ouvrez-le dans l'éditeur pour le "
+"convertir."
+msgstr "{fichier}: only a .mogen document can be released; open it in the editor to convert it."
+
+#: mogen/cli.py:472
+#, python-brace-format
+msgid "Diffusion refusée : {bilan}"
+msgstr "Release refused: {bilan}"
+
+#: mogen/cli.py:478
+#, python-brace-format
+msgid "Diffusion de la révision {revision} de {reference} (PDF : {nom})…"
+msgstr "Releasing revision {revision} of {reference} (PDF: {nom})…"
+
+#: mogen/cli.py:487
+msgid "Diffusion refusée."
+msgstr "Release refused."
+
+#: mogen/cli.py:489
+#, python-brace-format
+msgid "Révision diffusée dans {dossier} :"
+msgstr "Revision released in {dossier}:"
+
+#: mogen/cli.py:515
+msgid "Types de document :"
+msgstr "Document types:"
+
+#: mogen/cli.py:517
+msgid " — par défaut"
+msgstr " — default"
+
+#: mogen/cli.py:520
+#, python-brace-format
+msgid "pack « {nom} »"
+msgstr "pack “{nom}”"
+
+#: mogen/cli.py:526
+#, python-brace-format
+msgid "Pack exporté dans {archive} ({fichiers})."
+msgstr "Pack exported to {archive} ({fichiers})."
+
+#: mogen/cli.py:535
+#, python-brace-format
+msgid "Pack installé : {destination}"
+msgstr "Pack installed: {destination}"
+
+#: mogen/cli.py:536
+#, python-brace-format
+msgid "Pour l'utiliser par défaut, indiquez son nom dans mogen.toml ([packs] defaut = \"{nom}\")."
+msgstr "To use it by default, enter its name in mogen.toml ([packs] defaut = \"{nom}\")."
+
+#: mogen/cli.py:555
+msgid ""
+"aucune bibliothèque configurée : indiquez le dossier des documents dans mogen.toml, section "
+"[bibliotheque] (ex. dossier = 'D:\\ModesOperatoires')."
+msgstr ""
+"no library configured: enter the documents folder in mogen.toml, section [bibliotheque] (e.g. "
+"dossier = 'D:\\ModesOperatoires')."
+
+#: mogen/cli.py:580
+#, python-brace-format
+msgid "{documents} sur {total} — {dossier}"
+msgstr "{documents} out of {total} — {dossier}"
+
+#: mogen/cli.py:594
+#, python-brace-format
+msgid "{chemin} : illisible — {probleme}"
+msgstr "{chemin}: unreadable — {probleme}"
+
+#: mogen/cli.py:596
+#, python-brace-format
+msgid "Bibliothèque {dossier} : {resume}"
+msgstr "Library {dossier}: {resume}"
+
+#: mogen/cli.py:609
+#, python-brace-format
+msgid "Import des documents existants : {resume}"
+msgstr "Import of existing documents: {resume}"
+
+#: mogen/cli.py:619
+#, python-brace-format
+msgid "Bibliothèque actualisée : {resume}"
+msgstr "Library refreshed: {resume}"
+
+#: mogen/cli.py:623
+msgid "Numérotation automatique : activée."
+msgstr "Automatic numbering: enabled."
+
+#: mogen/cli.py:624
+msgid "Numérotation automatique : désactivée."
+msgstr "Automatic numbering: disabled."
+
+#: mogen/cli.py:629
+msgid "aucune (999 atteint)"
+msgstr "none (999 reached)"
+
+#: mogen/cli.py:630
+#, python-brace-format
+msgid "  {prefixe:<10} prochaine référence : {prochaine}"
+msgstr "  {prefixe:<10} next reference: {prochaine}"
+
+#: mogen/cli.py:640
+#, python-brace-format
+msgid "{nom} : aucun problème détecté."
+msgstr "{nom}: no problem found."
+
+#: mogen/cli.py:641
+#, python-brace-format
+msgid "{nom} : {erreurs}, {avertissements}."
+msgstr "{nom}: {erreurs}, {avertissements}."
+
+#: mogen/cli.py:657
+#, python-brace-format
+msgid "{n} fichier"
+msgid_plural "{n} fichiers"
+msgstr[0] "{n} file"
+msgstr[1] "{n} files"
+
+#: mogen/cli.py:659
+#, python-brace-format
+msgid "{n} erreur"
+msgid_plural "{n} erreurs"
+msgstr[0] "{n} error"
+msgstr[1] "{n} errors"
+
+#: mogen/cli.py:660
+#, python-brace-format
+msgid "{n} avertissement"
+msgid_plural "{n} avertissements"
+msgstr[0] "{n} warning"
+msgstr[1] "{n} warnings"
+
+#: mogen/cli.py:681
+#, python-brace-format
+msgid "=== Pack : {pack} ==="
+msgstr "=== Pack: {pack} ==="
+
+#: mogen/cli.py:681
+msgid "(par défaut)"
+msgstr "(default)"
+
+#: mogen/cli.py:682
+msgid "=== Métadonnées ==="
+msgstr "=== Metadata ==="
+
+#: mogen/cli.py:686
+msgid "=== Historique ==="
+msgstr "=== History ==="
+
+#: mogen/cli.py:691
+msgid "=== Sections ==="
+msgstr "=== Sections ==="
+
+#: mogen/cli.py:693
+msgid "(titre par défaut du pack)"
+msgstr "(default title of the pack)"
+
+#: mogen/cli.py:697
+msgid "=== Étapes ==="
+msgstr "=== Steps ==="
+
+#: mogen/cli.py:703
+#, python-brace-format
+msgid "{retrait}§ groupe {numeros} (niveau {niveau}) : {titre}"
+msgstr "{retrait}§ group {numeros} (level {niveau}): {titre}"
+
+#: mogen/cli.py:710
+#, python-brace-format
+msgid "       disposition des figures : {disposition_figures}"
+msgstr "       figure layout: {disposition_figures}"
+
+#: mogen/cli.py:713
+#, python-brace-format
+msgid "       figure : {fichier} — « {titre} »"
+msgstr "       figure: {fichier} — “{titre}”"
+
+#: mogen/cli.py:725
+#, python-brace-format
+msgid "{n} élément"
+msgid_plural "{n} éléments"
+msgstr[0] "{n} element"
+msgstr[1] "{n} elements"
+
+#: mogen/cli.py:726
+#, python-brace-format
+msgid "{n} liaison"
+msgid_plural "{n} liaisons"
+msgstr[0] "{n} link"
+msgstr[1] "{n} links"
+
+#: mogen/cli.py:727
+#, python-brace-format
+msgid "       (schéma{titre}) {elements}, {liaisons}"
+msgstr "       (diagram{titre}) {elements}, {liaisons}"
+
+#: mogen/cli.py:731
+#, python-brace-format
+msgid ", liste {liste}"
+msgstr ", list {liste}"
+
+#: mogen/config.py:198 mogen/config.py:600
+#, python-brace-format
+msgid "lecture impossible : {erreur}"
+msgstr "cannot read: {erreur}"
+
+#: mogen/config.py:200 mogen/config.py:605 mogen/existants.py:294
+msgid "le fichier n'est pas encodé en UTF-8."
+msgstr "the file is not encoded in UTF-8."
+
+#: mogen/config.py:224
+#, python-brace-format
+msgid "syntaxe TOML invalide : {erreur}"
+msgstr "invalid TOML syntax: {erreur}"
+
+#: mogen/config.py:230
+#, python-brace-format
+msgid "section inconnue [{section}] ; sections possibles : {possibles}."
+msgstr "unknown section [{section}]; possible sections: {possibles}."
+
+#: mogen/config.py:236
+#, python-brace-format
+msgid "clé inconnue « {cle} » dans [{section}] ; clés possibles : {possibles}."
+msgstr "unknown key “{cle}” in [{section}]; possible keys: {possibles}."
+
+#: mogen/config.py:261
+msgid ""
+"[bibliotheque] dossiers_existants doit être une liste de chemins entre apostrophes, ex. "
+"dossiers_existants = ['\\\\serveur\\MO', 'D:\\Anciens']."
+msgstr ""
+"[bibliotheque] dossiers_existants must be a list of paths in single quotes, e.g. "
+"dossiers_existants = ['\\\\serveur\\MO', 'D:\\Anciens']."
+
+#: mogen/config.py:271
+#, python-brace-format
+msgid "[conversion_pdf] moteur « {moteur} » inconnu ; valeurs possibles : {possibles}."
+msgstr "[conversion_pdf] unknown moteur “{moteur}”; possible values: {possibles}."
+
+#: mogen/config.py:285
+msgid "[conversion_pdf] delai doit être un nombre entier de secondes, positif (ex. delai = 300)."
+msgstr "[conversion_pdf] delai must be a positive whole number of seconds (e.g. delai = 300)."
+
+#: mogen/config.py:302
+msgid ""
+"[diffusion] dossier est dans le dossier de la bibliothèque : choisissez un dossier à part (les "
+"révisions diffusées y apparaîtraient comme des doublons de référence)."
+msgstr ""
+"[diffusion] dossier is inside the library folder: choose a separate folder (released revisions "
+"would appear there as duplicate references)."
+
+#: mogen/config.py:313
+#, python-brace-format
+msgid "[interface] theme « {theme} » inconnu ; valeurs possibles : {possibles}."
+msgstr "[interface] unknown theme “{theme}”; possible values: {possibles}."
+
+#: mogen/config.py:319
+#, python-brace-format
+msgid ""
+"[interface] taille_texte doit être 0 (taille du système) ou un nombre entier de points entre "
+"{minimum} et {maximum}."
+msgstr ""
+"[interface] taille_texte must be 0 (system size) or a whole number of points between {minimum} "
+"and {maximum}."
+
+#: mogen/config.py:328
+#, python-brace-format
+msgid "[interface] langue « {langue} » inconnue ; valeurs possibles : {possibles}."
+msgstr "[interface] unknown language “{langue}”; possible values: {possibles}."
+
+#: mogen/config.py:375
+#, python-brace-format
+msgid "[{nom_section}] {cle} doit être un texte non vide entre guillemets."
+msgstr "[{nom_section}] {cle} must be a non-empty text in double quotes."
+
+#: mogen/config.py:612
+#, python-brace-format
+msgid "réglage inconnu [{section}] {cle}."
+msgstr "unknown setting [{section}] {cle}."
+
+#: mogen/config.py:638
+#, python-brace-format
+msgid ""
+"écriture impossible : {erreur} (fichier ouvert dans un autre programme, ou dossier en lecture "
+"seule ?)"
+msgstr "cannot write: {erreur} (file open in another program, or read-only folder?)"
+
+#: mogen/conversion_pdf.py:94
+msgid "Microsoft Word (piloté par PowerShell)"
+msgstr "Microsoft Word (driven by PowerShell)"
+
+#: mogen/conversion_pdf.py:95
+msgid "LibreOffice portable"
+msgstr "Portable LibreOffice"
+
+#: mogen/conversion_pdf.py:96
+msgid "ONLYOFFICE Document Builder (essai)"
+msgstr "ONLYOFFICE Document Builder (trial)"
+
+#: mogen/conversion_pdf.py:200
+msgid ""
+"la conversion PDF par Word n'est possible que sous Windows ; réglez [conversion_pdf] moteur = "
+"\"libreoffice\" dans mogen.toml."
+msgstr ""
+"PDF conversion with Word is only possible on Windows; set [conversion_pdf] moteur = "
+"\"libreoffice\" in mogen.toml."
+
+#: mogen/conversion_pdf.py:209 mogen/conversion_pdf.py:251
+msgid "aucun message"
+msgstr "no message"
+
+#: mogen/conversion_pdf.py:211
+#, python-brace-format
+msgid ""
+"Word n'a pas pu convertir {fichier} en PDF : {detail}. Vérifiez que Word est installé et qu'il "
+"s'ouvre normalement ; sinon, réglez [conversion_pdf] moteur = \"libreoffice\" dans mogen.toml."
+msgstr ""
+"Word could not convert {fichier} to PDF: {detail}. Check that Word is installed and opens "
+"normally; otherwise, set [conversion_pdf] moteur = \"libreoffice\" in mogen.toml."
+
+#: mogen/conversion_pdf.py:252
+#, python-brace-format
+msgid "LibreOffice n'a pas pu convertir {fichier} en PDF : {detail}."
+msgstr "LibreOffice could not convert {fichier} to PDF: {detail}."
+
+#: mogen/conversion_pdf.py:289
+#, python-brace-format
+msgid ""
+"Document Builder introuvable ({executable}) : vérifiez [conversion_pdf] docbuilder dans "
+"mogen.toml (ou Fichier › Préférences › Conversion PDF)."
+msgstr ""
+"Document Builder not found ({executable}): check [conversion_pdf] docbuilder in mogen.toml (or "
+"File › Preferences › PDF conversion)."
+
+#: mogen/conversion_pdf.py:304
+#, python-brace-format
+msgid "code de sortie {code}"
+msgstr "exit code {code}"
+
+#: mogen/conversion_pdf.py:307
+#, python-brace-format
+msgid ""
+"Document Builder n'a pas pu convertir {fichier} en PDF : {detail}. Vérifiez que l'archive de "
+"Document Builder a été entièrement extraite (docbuilder.exe et ses fichiers à côté)."
+msgstr ""
+"Document Builder could not convert {fichier} to PDF: {detail}. Check that the Document Builder "
+"archive was fully extracted (docbuilder.exe with its files next to it)."
+
+#: mogen/conversion_pdf.py:388
+#, python-brace-format
+msgid "{nom} introuvable ({commande}) : vérifiez {reglage} dans mogen.toml."
+msgstr "{nom} not found ({commande}): check {reglage} in mogen.toml."
+
+#: mogen/conversion_pdf.py:392
+#, python-brace-format
+msgid ""
+"{nom} n'a pas terminé la conversion en {delai} s : abandon. Si {nom} est resté ouvert "
+"(gestionnaire des tâches), fermez-le, puis réessayez ; le délai se règle dans mogen.toml "
+"([conversion_pdf] delai)."
+msgstr ""
+"{nom} did not finish the conversion within {delai} s: aborted. If {nom} is still open (Task "
+"Manager), close it, then try again; the time limit is set in mogen.toml ([conversion_pdf] delai)."
+
+#: mogen/conversion_pdf.py:414
+msgid ""
+"conversion PDF par LibreOffice : indiquez le chemin de soffice.exe dans mogen.toml "
+"([conversion_pdf] libreoffice = '…\\program\\soffice.exe')."
+msgstr ""
+"PDF conversion with LibreOffice: enter the path of soffice.exe in mogen.toml ([conversion_pdf] "
+"libreoffice = '…\\program\\soffice.exe')."
+
+#: mogen/conversion_pdf.py:421
+msgid ""
+"conversion PDF par Document Builder : indiquez le chemin de docbuilder.exe dans Fichier › "
+"Préférences › Conversion PDF (ou dans mogen.toml : [conversion_pdf] docbuilder = 'outils\\Doc "
+"builder\\docbuilder.exe')."
+msgstr ""
+"PDF conversion with Document Builder: enter the path of docbuilder.exe in File › Preferences › "
+"PDF conversion (or in mogen.toml: [conversion_pdf] docbuilder = 'outils\\Doc "
+"builder\\docbuilder.exe')."
+
+#: mogen/conversion_pdf.py:468
+#, python-brace-format
+msgid "document Word introuvable : {docx}"
+msgstr "Word document not found: {docx}"
+
+#: mogen/conversion_pdf.py:484
+#, python-brace-format
+msgid ""
+"impossible de remplacer {fichier} : le PDF est probablement ouvert dans un lecteur ; fermez-le "
+"puis recommencez."
+msgstr "cannot replace {fichier}: the PDF is probably open in a viewer; close it then try again."
+
+#: mogen/diffusion.py:79
+#, python-brace-format
+msgid ""
+"le vérificateur n'est pas renseigné (métadonnée « {cle} ») : le cartouche d'un document diffusé "
+"doit être complet."
+msgstr ""
+"the checker is not filled in (metadata “{cle}”): the title block of a released document must be "
+"complete."
+
+#: mogen/diffusion.py:81
+#, python-brace-format
+msgid ""
+"l'approbateur n'est pas renseigné (métadonnée « {cle} ») : le cartouche d'un document diffusé "
+"doit être complet."
+msgstr ""
+"the approver is not filled in (metadata “{cle}”): the title block of a released document must be "
+"complete."
+
+#: mogen/diffusion.py:129
+msgid "Diffusée"
+msgstr "Released"
+
+#: mogen/diffusion.py:129
+msgid "Brouillon"
+msgstr "Draft"
+
+#: mogen/diffusion.py:198
+msgid ""
+"aucun dossier de diffusion n'est réglé : indiquez-le dans mogen.toml ([diffusion] dossier = "
+"'D:\\Diffusion')."
+msgstr "no release folder is set: enter it in mogen.toml ([diffusion] dossier = 'D:\\Diffusion')."
+
+#: mogen/diffusion.py:204
+msgid "le document n'a pas de référence."
+msgstr "the document has no reference."
+
+#: mogen/diffusion.py:206
+msgid "le document n'a pas de révision."
+msgstr "the document has no revision."
+
+#: mogen/diffusion.py:215
+#, python-brace-format
+msgid ""
+"la révision {revision} de {reference} a déjà été diffusée le {date} ({dossier}) ; pour modifier "
+"le document, ouvrez la révision suivante (historique › Nouvelle révision)."
+msgstr ""
+"revision {revision} of {reference} was already released on {date} ({dossier}); to modify the "
+"document, open the next revision (history › New revision)."
+
+#: mogen/diffusion.py:219
+#, python-brace-format
+msgid ""
+"la révision {revision} de {reference} a déjà été diffusée ({dossier}) ; pour modifier le "
+"document, ouvrez la révision suivante (historique › Nouvelle révision)."
+msgstr ""
+"revision {revision} of {reference} was already released ({dossier}); to modify the document, open"
+" the next revision (history › New revision)."
+
+#: mogen/diffusion.py:260
+#, python-brace-format
+msgid "diffusion refusée : {probleme}"
+msgstr "release refused: {probleme}"
+
+#: mogen/diffusion.py:263
+#, python-brace-format
+msgid "diffusion refusée : le document contient {n} erreur ; corrigez-la d'abord."
+msgid_plural "diffusion refusée : le document contient {n} erreurs ; corrigez-les d'abord."
+msgstr[0] "release refused: the document contains {n} error; correct it first."
+msgstr[1] "release refused: the document contains {n} errors; correct them first."
+
+#: mogen/diffusion.py:275
+#, python-brace-format
+msgid "dossier de diffusion inaccessible ({dossier}) : {erreur}"
+msgstr "release folder not accessible ({dossier}): {erreur}"
+
+#: mogen/diffusion.py:281
+#, python-brace-format
+msgid ""
+"diffusion refusée : {chemin} existe déjà sans copie figée du document (diffusion interrompue ?). "
+"Supprimez ou déplacez ce fichier après vérification, puis recommencez."
+msgstr ""
+"release refused: {chemin} already exists without a frozen copy of the document (interrupted "
+"release?). Delete or move this file after checking it, then try again."
+
+#: mogen/diffusion.py:302
+#, python-brace-format
+msgid "diffusion impossible : {erreur}"
+msgstr "release impossible: {erreur}"
+
+#: mogen/erreurs.py:77
+#, python-brace-format
+msgid "ligne {ligne}, colonne {colonne}"
+msgstr "line {ligne}, column {colonne}"
+
+#: mogen/erreurs.py:79
+#, python-brace-format
+msgid "ligne {ligne}"
+msgstr "line {ligne}"
+
+#: mogen/erreurs.py:163
+msgid "avertissement : "
+msgstr "warning: "
+
+#. {position} = « fichier:ligne », {message} = le
+#. diagnostic (précédé de « avertissement : » s'il y a lieu).
+#: mogen/erreurs.py:168
+#, python-brace-format
+msgid "{position} : {message}"
+msgstr "{position}: {message}"
+
+#: mogen/existants.py:126
+msgid "fichier d'origine introuvable"
+msgstr "original file not found"
+
+#: mogen/existants.py:267
+msgid "bibliothèque ruamel.yaml absente : lancez installer_dependances.bat."
+msgstr "ruamel.yaml library missing: run installer_dependances.bat."
+
+#: mogen/existants.py:298
+#, python-brace-format
+msgid "YAML invalide : {erreur}"
+msgstr "invalid YAML: {erreur}"
+
+#: mogen/existants.py:300
+msgid "fiche de document existant vide ou mal formée."
+msgstr "existing-document record empty or malformed."
+
+#: mogen/existants.py:303
+#, python-brace-format
+msgid "fiche d'un format inconnu (format {version}) : écrite par un MOGen plus récent ?"
+msgstr "record in an unknown format (format {version}): written by a newer MOGen?"
+
+#: mogen/existants.py:307
+msgid "référence absente (champ « reference »)."
+msgstr "reference missing (“reference” field)."
+
+#: mogen/existants.py:312
+msgid "« fichiers » doit être une liste de chemins."
+msgstr "“fichiers” must be a list of paths."
+
+#: mogen/existants.py:468
+#, python-brace-format
+msgid "{n} fiche créée"
+msgid_plural "{n} fiches créées"
+msgstr[0] "{n} record created"
+msgstr[1] "{n} records created"
+
+#: mogen/existants.py:469
+#, python-brace-format
+msgid "{n} mise à jour"
+msgid_plural "{n} mises à jour"
+msgstr[0] "{n} updated"
+msgstr[1] "{n} updated"
+
+#: mogen/existants.py:471
+#, python-brace-format
+msgid "{n} déjà à jour"
+msgid_plural "{n} déjà à jour"
+msgstr[0] "{n} already up to date"
+msgstr[1] "{n} already up to date"
+
+#: mogen/existants.py:472
+#, python-brace-format
+msgid "{n} déjà dans MOGen"
+msgid_plural "{n} déjà dans MOGen"
+msgstr[0] "{n} already in MOGen"
+msgstr[1] "{n} already in MOGen"
+
+#: mogen/existants.py:474
+#, python-brace-format
+msgid "{n} nom non reconnu"
+msgid_plural "{n} noms non reconnus"
+msgstr[0] "{n} name not recognised"
+msgstr[1] "{n} names not recognised"
+
+#: mogen/existants.py:476
+#, python-brace-format
+msgid "{n} dossier inaccessible"
+msgid_plural "{n} dossiers inaccessibles"
+msgstr[0] "{n} folder not accessible"
+msgstr[1] "{n} folders not accessible"
+
+#: mogen/existants.py:481
+#, python-brace-format
+msgid "{n} fichier lu"
+msgid_plural "{n} fichiers lus"
+msgstr[0] "{n} file read"
+msgstr[1] "{n} files read"
+
+#. bilan d'import ; {debut} = « 25 fichiers lus »,
+#. {details} = comptes séparés par des virgules.
+#: mogen/existants.py:487
+#, python-brace-format
+msgid "{debut} : {details}."
+msgstr "{debut}: {details}."
+
+#: mogen/existants.py:493
+#, python-brace-format
+msgid "Dossier inaccessible (rien n'a été modifié pour lui) : {dossier}"
+msgstr "Folder not accessible (nothing was changed for it): {dossier}"
+
+#: mogen/existants.py:496
+#, python-brace-format
+msgid ""
+"{reference} : déjà dans MOGen ET fiche de document existant ; supprimez la fiche du document "
+"existant (doublon de référence)."
+msgstr ""
+"{reference}: already in MOGen AND an existing-document record; delete the existing-document "
+"record (duplicate reference)."
+
+#: mogen/existants.py:500
+#, python-brace-format
+msgid "{reference} : {avertissement} (fiche gardée)."
+msgstr "{reference}: {avertissement} (record kept)."
+
+#: mogen/existants.py:503
+#, python-brace-format
+msgid ""
+"{reference} : fichiers aux titres différents ; titre du fichier le plus récent retenu (à "
+"vérifier)."
+msgstr "{reference}: files with different titles; title of the most recent file kept (to be checked)."
+
+#: mogen/existants.py:506
+#, python-brace-format
+msgid "Nom non reconnu (attendu « Titre - REF.pdf ») : {chemin}"
+msgstr "Name not recognised (expected “Title - REF.pdf”): {chemin}"
+
+#: mogen/existants.py:602
+msgid ""
+"aucun dossier de documents existants n'est réglé : indiquez-les dans Fichier > Préférences > "
+"Documents, ou dans mogen.toml, section [bibliotheque] (ex. dossiers_existants = "
+"['\\\\serveur\\ModesOperatoires'])."
+msgstr ""
+"no existing-documents folder is set: enter them in File > Preferences > Documents, or in "
+"mogen.toml, section [bibliotheque] (e.g. dossiers_existants = ['\\\\serveur\\ModesOperatoires'])."
+
+#: mogen/images.py:115
+msgid ""
+"la bibliothèque Pillow (images) n'est pas installée : lancez installer_dependances.bat dans le "
+"dossier de MOGen."
+msgstr "the Pillow library (images) is not installed: run installer_dependances.bat in the MOGen folder."
+
+#: mogen/images.py:417
+msgid ""
+"le pack n'indique pas de police pour le texte des annotations (clé « police » de rendu.figure "
+"dans structure.yaml)."
+msgstr ""
+"the pack does not specify a font for annotation text (“police” key of rendu.figure in "
+"structure.yaml)."
+
+#: mogen/images.py:422
+#, python-brace-format
+msgid "police des annotations illisible « {police} » : {erreur}"
+msgstr "unreadable annotation font “{police}”: {erreur}"
+
+#: mogen/lecteur.py:265
+#, python-brace-format
+msgid "fichier introuvable : {chemin}"
+msgstr "file not found: {chemin}"
+
+#: mogen/lecteur.py:268
+msgid ""
+"le fichier n'est pas encodé en UTF-8. Réenregistrez-le en UTF-8 (dans le Bloc-notes : « "
+"Enregistrer sous », codage « UTF-8 »)."
+msgstr ""
+"the file is not encoded in UTF-8. Save it again in UTF-8 (in Notepad: “Save As”, encoding "
+"“UTF-8”)."
+
+#: mogen/lecteur.py:273
+#, python-brace-format
+msgid "lecture impossible de {chemin} : {detail}"
+msgstr "cannot read {chemin}: {detail}"
+
+#: mogen/lecteur.py:302
+msgid "la bibliothèque ruamel.yaml n'est pas installée : lancez installer_dependances.bat."
+msgstr "the ruamel.yaml library is not installed: run installer_dependances.bat."
+
+#. complément d'un groupe nominal (« of {groupe} » en anglais).
+#: mogen/lecteur.py:330
+#, python-brace-format
+msgid "de {groupe}"
+msgstr "of {groupe}"
+
+#: mogen/lecteur.py:365
+msgid "clé en double : chaque clé ne peut apparaître qu'une fois à un même niveau."
+msgstr "duplicate key: each key may appear only once at the same level."
+
+#: mogen/lecteur.py:371
+msgid ""
+"syntaxe YAML invalide. Causes fréquentes : tabulation au lieu d'espaces, indentation incohérente,"
+" « : » ou « # » dans un texte non entouré de guillemets."
+msgstr ""
+"invalid YAML syntax. Common causes: tab instead of spaces, inconsistent indentation, “:” or “#” "
+"in a text without quotes."
+
+#: mogen/lecteur.py:375
+#, python-brace-format
+msgid " (détail : {probleme})"
+msgstr " (detail: {probleme})"
+
+#: mogen/lecteur.py:378
+#, python-brace-format
+msgid "syntaxe YAML invalide ({erreur})."
+msgstr "invalid YAML syntax ({erreur})."
+
+#: mogen/lecteur.py:381
+msgid "le fichier est vide."
+msgstr "the file is empty."
+
+#: mogen/lecteur.py:479
+#, python-brace-format
+msgid "clé inconnue « {cle} » dans {contexte} ; clés possibles : {autorisees}."
+msgstr "unknown key “{cle}” in {contexte}; possible keys: {autorisees}."
+
+#: mogen/lecteur.py:495
+#, python-brace-format
+msgid "« {cle} » de {contexte} doit être une liste (chaque élément commence par « - »)."
+msgstr "“{cle}” of {contexte} must be a list (each item starts with “-”)."
+
+#: mogen/lecteur.py:516
+#, python-brace-format
+msgid "« {cle} » de {contexte} doit être un texte, pas une liste ni un groupe de champs."
+msgstr "“{cle}” of {contexte} must be a text, not a list or a group of fields."
+
+#: mogen/lecteur.py:539
+#, python-brace-format
+msgid "{contexte} doit être un groupe de champs (« id: … », « titre: … »…), pas une valeur seule."
+msgstr "{contexte} must be a group of fields (“id: …”, “titre: …”…), not a single value."
+
+#: mogen/lecteur.py:552
+msgid ""
+"le fichier doit commencer par des sections nommées (metadonnees:, historique:, sections:, "
+"etapes:)."
+msgstr "the file must start with named sections (metadonnees:, historique:, sections:, etapes:)."
+
+#: mogen/lecteur.py:558 mogen/lecteur.py:567 mogen/lecteur.py:672 mogen/lecteur.py:716
+msgid "le document"
+msgstr "the document"
+
+#: mogen/lecteur.py:587
+#, python-brace-format
+msgid ""
+"nom de pack invalide « {valeur} » : nom du dossier du pack (lettres sans accent, chiffres, « - »,"
+" « _ », « . »), ex. « pack: exemple »."
+msgstr ""
+"invalid pack name “{valeur}”: name of the pack folder (unaccented letters, digits, “-”, “_”, "
+"“.”), e.g. “pack: exemple”."
+
+#: mogen/lecteur.py:602
+msgid "« options » doit être un groupe de champs, ex. « titres_etapes_facultatifs: true »."
+msgstr "“options” must be a group of fields, e.g. “titres_etapes_facultatifs: true”."
+
+#: mogen/lecteur.py:606
+msgid "les options"
+msgstr "the options"
+
+#: mogen/lecteur.py:612
+#, python-brace-format
+msgid "« titres_etapes_facultatifs » doit valoir true ou false ; lu « {valeur} »."
+msgstr "“titres_etapes_facultatifs” must be true or false; read “{valeur}”."
+
+#: mogen/lecteur.py:627
+msgid "« metadonnees » doit être un groupe de champs (« reference: … », « titre: … »…)."
+msgstr "“metadonnees” must be a group of fields (“reference: …”, “titre: …”…)."
+
+#: mogen/lecteur.py:638
+#, python-brace-format
+msgid "la métadonnée « {cle} » doit être une valeur simple (texte, nombre ou date)."
+msgstr "the metadata “{cle}” must be a simple value (text, number or date)."
+
+#: mogen/lecteur.py:664
+#, python-brace-format
+msgid ""
+"l'indice de révision est lu comme le nombre {valeur} : écrivez-le entre guillemets (ex. revision:"
+" \"02\") pour qu'il soit conservé tel quel."
+msgstr ""
+"the revision index is read as the number {valeur}: write it in quotes (e.g. revision: \"02\") so "
+"that it is kept as is."
+
+#: mogen/lecteur.py:678
+#, python-brace-format
+msgid "la ligne {n} de l'historique"
+msgstr "line {n} of the history"
+
+#: mogen/lecteur.py:679
+#, python-brace-format
+msgid "la ligne {numero} de l'historique"
+msgstr "line {numero} of the history"
+
+#: mogen/lecteur.py:708
+#, python-brace-format
+msgid "date illisible « {valeur} » dans {contexte} : utilisez le format AAAA-MM-JJ (ex. 2026-10-27)."
+msgstr "unreadable date “{valeur}” in {contexte}: use the YYYY-MM-DD format (e.g. 2026-10-27)."
+
+#: mogen/lecteur.py:721
+#, python-brace-format
+msgid "la section {n}"
+msgstr "section {n}"
+
+#: mogen/lecteur.py:722
+#, python-brace-format
+msgid "la section {numero}"
+msgstr "section {numero}"
+
+#: mogen/lecteur.py:752
+#, python-brace-format
+msgid "l'élément {n} des étapes de {contexte_parent}"
+msgstr "item {n} of the steps of {contexte_parent}"
+
+#: mogen/lecteur.py:758
+#, python-brace-format
+msgid "l'étape {numero_etape}"
+msgstr "step {numero_etape}"
+
+#: mogen/lecteur.py:775
+#, python-brace-format
+msgid "le groupe {numero_groupe}"
+msgstr "group {numero_groupe}"
+
+#: mogen/lecteur.py:780
+#, python-brace-format
+msgid ""
+"{contexte} est imbriqué trop profondément : au plus {maximum} niveaux de groupes au-dessus des "
+"étapes."
+msgstr "{contexte} is nested too deeply: at most {maximum} levels of groups above the steps."
+
+#: mogen/lecteur.py:785
+#, python-brace-format
+msgid "le titre de {contexte} (« groupe: ») doit être un texte."
+msgstr "the title of {contexte} (“groupe:”) must be a text."
+
+#: mogen/lecteur.py:812
+#, python-brace-format
+msgid "le bloc {n} de {contexte_parent}"
+msgstr "block {n} of {contexte_parent}"
+
+#: mogen/lecteur.py:814
+#, python-brace-format
+msgid "le bloc {numero} de {contexte_parent}"
+msgstr "block {numero} of {contexte_parent}"
+
+#: mogen/lecteur.py:860
+#, python-brace-format
+msgid ""
+"{contexte} porte un schéma (« schema: ») : son type doit être « {type_attendu} » ; lu « "
+"{type_bloc} »."
+msgstr "{contexte} carries a diagram (“schema:”): its type must be “{type_attendu}”; read “{type_bloc}”."
+
+#: mogen/lecteur.py:868
+#, python-brace-format
+msgid "{contexte} est un schéma bloc : la clé « {cle} » n'a pas de sens ici (ignorée)."
+msgstr "{contexte} is a block diagram: the key “{cle}” is meaningless here (ignored)."
+
+#: mogen/lecteur.py:878
+#, python-brace-format
+msgid "« schema » {complement} doit être un groupe de champs (« elements: », « liaisons: »…)."
+msgstr "“schema” {complement} must be a group of fields (“elements:”, “liaisons:”…)."
+
+#: mogen/lecteur.py:881
+#, python-brace-format
+msgid "le schéma {complement}"
+msgstr "the diagram {complement}"
+
+#: mogen/lecteur.py:887
+#, python-brace-format
+msgid "l'élément {n} du schéma {complement}"
+msgstr "element {n} of the diagram {complement}"
+
+#: mogen/lecteur.py:890
+#, python-brace-format
+msgid "l'élément {numero} du schéma {complement}"
+msgstr "element {numero} of the diagram {complement}"
+
+#: mogen/lecteur.py:898
+#, python-brace-format
+msgid "la liaison {n} du schéma {complement}"
+msgstr "link {n} of the diagram {complement}"
+
+#: mogen/lecteur.py:900
+#, python-brace-format
+msgid "la liaison {numero} du schéma {complement}"
+msgstr "link {numero} of the diagram {complement}"
+
+#: mogen/lecteur.py:922 mogen/lecteur.py:1154
+#, python-brace-format
+msgid "{contexte} : couleur « {couleur} » invalide ; forme attendue « #RRGGBB » (ex. « #0E7C86 »)."
+msgstr "{contexte}: invalid colour “{couleur}”; expected form “#RRGGBB” (e.g. “#0E7C86”)."
+
+#: mogen/lecteur.py:938
+#, python-brace-format
+msgid ""
+"{contexte} : identifiant « {identifiant} » invalide ou absent (« id: » : minuscules sans accent, "
+"chiffres et tirets, commençant par une lettre)."
+msgstr ""
+"{contexte}: identifier “{identifiant}” invalid or missing (“id:”: unaccented lowercase letters, "
+"digits and hyphens, starting with a letter)."
+
+#: mogen/lecteur.py:946 mogen/lecteur.py:1129
+#, python-brace-format
+msgid "{contexte} : forme « {forme} » inconnue ; formes possibles : {possibles}."
+msgstr "{contexte}: unknown shape “{forme}”; possible shapes: {possibles}."
+
+#: mogen/lecteur.py:953
+#, python-brace-format
+msgid "{contexte} : « position » doit être [x, y], deux nombres (millimètres, coin haut gauche)."
+msgstr "{contexte}: “position” must be [x, y], two numbers (millimetres, top left corner)."
+
+#: mogen/lecteur.py:960
+#, python-brace-format
+msgid ""
+"{contexte} : « taille » doit être [largeur, hauteur], deux nombres positifs (millimètres, "
+"{maximum:g} au plus)."
+msgstr ""
+"{contexte}: “taille” must be [width, height], two positive numbers (millimetres, {maximum:g} at "
+"most)."
+
+#: mogen/lecteur.py:985
+#, python-brace-format
+msgid "{contexte} : « de » et « vers » (identifiants des éléments reliés) sont obligatoires."
+msgstr "{contexte}: “de” and “vers” (identifiers of the linked elements) are required."
+
+#: mogen/lecteur.py:1004
+#, python-brace-format
+msgid "{contexte} : « genere » doit valoir {possibles} ; lu « {valeur} »."
+msgstr "{contexte}: “genere” must be {possibles}; read “{valeur}”."
+
+#: mogen/lecteur.py:1005 mogen/lecteur.py:1022 mogen/lecteur.py:1042 mogen/pack.py:763
+#: mogen/pack.py:851 mogen/pack.py:1015
+msgid " ou "
+msgstr " or "
+
+#: mogen/lecteur.py:1020
+#, python-brace-format
+msgid ""
+"{contexte} : « liste » doit valoir {possibles} (ou être absente pour un texte normal) ; lu « "
+"{valeur} »."
+msgstr "{contexte}: “liste” must be {possibles} (or be absent for normal text); read “{valeur}”."
+
+#: mogen/lecteur.py:1040
+#, python-brace-format
+msgid ""
+"{contexte} : « disposition_figures » doit valoir {possibles} (ou être absente : disposition du "
+"pack) ; lu « {valeur} »."
+msgstr ""
+"{contexte}: “disposition_figures” must be {possibles} (or be absent: layout of the pack); read "
+"“{valeur}”."
+
+#: mogen/lecteur.py:1060
+#, python-brace-format
+msgid ""
+"{contexte} a à la fois « figure: » et « figures: » : gardez seulement la liste « figures: » (une "
+"figure par élément « - »)."
+msgstr ""
+"{contexte} has both “figure:” and “figures:”: keep only the “figures:” list (one figure per “-” "
+"item)."
+
+#: mogen/lecteur.py:1068
+#, python-brace-format
+msgid "la figure {n} de {contexte}"
+msgstr "figure {n} of {contexte}"
+
+#: mogen/lecteur.py:1069
+#, python-brace-format
+msgid "la figure {numero} de {contexte}"
+msgstr "figure {numero} of {contexte}"
+
+#: mogen/lecteur.py:1082
+#, python-brace-format
+msgid ""
+"la figure de {contexte} doit avoir deux champs, « fichier: » et « titre: », écrits en retrait "
+"sous « figure: »."
+msgstr "the figure of {contexte} must have two fields, “fichier:” and “titre:”, indented under “figure:”."
+
+#: mogen/lecteur.py:1087
+#, python-brace-format
+msgid "la figure de {contexte}"
+msgstr "the figure of {contexte}"
+
+#: mogen/lecteur.py:1114
+#, python-brace-format
+msgid "l'annotation {n} de {contexte}"
+msgstr "annotation {n} of {contexte}"
+
+#: mogen/lecteur.py:1115
+#, python-brace-format
+msgid "l'annotation {numero} de {contexte}"
+msgstr "annotation {numero} of {contexte}"
+
+#: mogen/lecteur.py:1144
+#, python-brace-format
+msgid ""
+"{contexte} : « points » doit contenir {n} point [x, y] (fractions de l'image) pour la forme « "
+"{forme} »."
+msgid_plural ""
+"{contexte} : « points » doit contenir {n} points [x, y] (fractions de l'image) pour la forme « "
+"{forme} »."
+msgstr[0] ""
+"{contexte}: “points” must contain {n} point [x, y] (fractions of the image) for the shape "
+"“{forme}”."
+msgstr[1] ""
+"{contexte}: “points” must contain {n} points [x, y] (fractions of the image) for the shape "
+"“{forme}”."
+
+#: mogen/lecteur.py:1167
+#, python-brace-format
+msgid ""
+"{contexte} : « {cle} » doit être un nombre entre 0 et 0,5 (fraction de la diagonale de l'image) ;"
+" lu « {valeur} »."
+msgstr ""
+"{contexte}: “{cle}” must be a number between 0 and 0.5 (fraction of the image diagonal); read "
+"“{valeur}”."
+
+#: mogen/lecteur.py:1176
+#, python-brace-format
+msgid "{contexte} : couleur de fond « {fond} » invalide ; forme attendue « #RRGGBB » (ex. « #FFFFFF »)."
+msgstr "{contexte}: invalid background colour “{fond}”; expected form “#RRGGBB” (e.g. “#FFFFFF”)."
+
+#: mogen/lecteur.py:1182
+#, python-brace-format
+msgid "{contexte} : texte vide."
+msgstr "{contexte}: empty text."
+
+#: mogen/lecteur.py:1198
+#, python-brace-format
+msgid ""
+"{contexte} : « rotation » doit valoir 0, 90, 180 ou 270 (degrés, sens des aiguilles d'une montre)"
+" ; lu « {valeur} »."
+msgstr "{contexte}: “rotation” must be 0, 90, 180 or 270 (degrees, clockwise); read “{valeur}”."
+
+#: mogen/lecteur.py:1219
+#, python-brace-format
+msgid ""
+"{contexte} : « recadrage » doit être [gauche, haut, droite, bas], quatre nombres de 0 à 1 "
+"(fractions de l'image) avec gauche < droite et haut < bas ; lu « {valeur} »."
+msgstr ""
+"{contexte}: “recadrage” must be [left, top, right, bottom], four numbers from 0 to 1 (fractions "
+"of the image) with left < right and top < bottom; read “{valeur}”."
+
+#: mogen/pack.py:290
+#, python-brace-format
+msgid "bloc « {type_bloc} »"
+msgstr "block “{type_bloc}”"
+
+#: mogen/pack.py:291
+msgid "titre de section"
+msgstr "section title"
+
+#: mogen/pack.py:293
+msgid "titre avant les étapes"
+msgstr "title before the steps"
+
+#: mogen/pack.py:294
+msgid "titre d'étape"
+msgstr "step title"
+
+#: mogen/pack.py:296
+#, python-brace-format
+msgid "titre de groupe de niveau {numero}"
+msgstr "level {numero} group title"
+
+#: mogen/pack.py:299
+msgid "légende de figure"
+msgstr "figure caption"
+
+#: mogen/pack.py:428
+#, python-brace-format
+msgid ""
+"type de document « {nom} » inconnu du pack « {pack} » ; types possibles : {possibles}. Corrigez "
+"la métadonnée « type »."
+msgstr ""
+"document type “{nom}” unknown to the pack “{pack}”; possible types: {possibles}. Correct the "
+"“type” metadata."
+
+#: mogen/pack.py:503
+#, python-brace-format
+msgid "pack introuvable : le dossier « {dossier} » n'existe pas."
+msgstr "pack not found: the folder “{dossier}” does not exist."
+
+#: mogen/pack.py:506 mogen/rendu_docx.py:445
+#, python-brace-format
+msgid "fichier absent : le pack doit contenir {fichier}."
+msgstr "missing file: the pack must contain {fichier}."
+
+#: mogen/pack.py:518
+#, python-brace-format
+msgid "lecture impossible ({erreur})."
+msgstr "cannot read ({erreur})."
+
+#: mogen/pack.py:530
+#, python-brace-format
+msgid ""
+"le fichier {fichier} doit décrire le type « {attendu} » (clé « nom: {attendu} ») ; il contient « "
+"nom: {nom} ». Renommez le fichier ou corrigez la clé."
+msgstr ""
+"the file {fichier} must describe the type “{attendu}” (key “nom: {attendu}”); it contains “nom: "
+"{nom}”. Rename the file or correct the key."
+
+#: mogen/pack.py:537
+#, python-brace-format
+msgid "type « {nom} » décrit deux fois ({premier} et {second})."
+msgstr "type “{nom}” described twice ({premier} and {second})."
+
+#: mogen/pack.py:542
+#, python-brace-format
+msgid "police des annotations introuvable : « {police} » (chemin relatif au dossier du pack)."
+msgstr "annotation font not found: “{police}” (path relative to the pack folder)."
+
+#: mogen/pack.py:580
+#, python-brace-format
+msgid "YAML invalide : {probleme}."
+msgstr "invalid YAML: {probleme}."
+
+#: mogen/pack.py:636
+#, python-brace-format
+msgid "{quoi} doit être une liste de « clé: valeur » écrite en retrait."
+msgstr "{quoi} must be an indented list of “key: value”."
+
+#: mogen/pack.py:645
+#, python-brace-format
+msgid "clé inconnue « {cle} » {ou} ; clés possibles : {autorisees}."
+msgstr "unknown key “{cle}” {ou}; possible keys: {autorisees}."
+
+#: mogen/pack.py:653
+#, python-brace-format
+msgid "clé « {cle} » obligatoire {ou}."
+msgstr "key “{cle}” required {ou}."
+
+#: mogen/pack.py:659
+#, python-brace-format
+msgid "« {cle} » {ou} doit être un texte."
+msgstr "“{cle}” {ou} must be a text."
+
+#: mogen/pack.py:660
+#, python-brace-format
+msgid "« {cle} » {ou} doit être un texte non vide."
+msgstr "“{cle}” {ou} must be a non-empty text."
+
+#: mogen/pack.py:670
+#, python-brace-format
+msgid "« {cle} » {ou} doit être une liste de noms, ex. [reference, titre]."
+msgstr "“{cle}” {ou} must be a list of names, e.g. [reference, titre]."
+
+#: mogen/pack.py:683
+#, python-brace-format
+msgid ""
+"« {cle} » doit être un nombre entre {minimum} et {maximum} (fraction : 0.5 = moitié), lu « "
+"{valeur} »."
+msgstr "“{cle}” must be a number between {minimum} and {maximum} (fraction: 0.5 = half), read “{valeur}”."
+
+#: mogen/pack.py:696
+#, python-brace-format
+msgid "« {cle} » doit être un nombre entier de {minimum} à {maximum}, lu « {valeur} »."
+msgstr "“{cle}” must be a whole number from {minimum} to {maximum}, read “{valeur}”."
+
+#: mogen/pack.py:704 mogen/pack.py:954 mogen/pack.py:955
+msgid "dans « rendu »"
+msgstr "in “rendu”"
+
+#: mogen/pack.py:710
+#, python-brace-format
+msgid ""
+"« {cle} » doit contenir une fois {{numero}} et au plus une fois {{titre}}, sans autre repère "
+"entre accolades ; lu « {valeur} »."
+msgstr ""
+"“{cle}” must contain {{numero}} once and {{titre}} at most once, with no other marker in braces; "
+"read “{valeur}”."
+
+#: mogen/pack.py:712
+#, python-brace-format
+msgid "« {cle} » doit contenir une fois {{numero}}, sans autre repère entre accolades ; lu « {valeur} »."
+msgstr "“{cle}” must contain {{numero}} once, with no other marker in braces; read “{valeur}”."
+
+#: mogen/pack.py:723
+msgid "le fichier doit commencer par des clés « nom: », « metadonnees: »…"
+msgstr "the file must start with the keys “nom:”, “metadonnees:”…"
+
+#: mogen/pack.py:726 mogen/pack.py:728 mogen/pack.py:737
+msgid "à la racine"
+msgstr "at the root"
+
+#: mogen/pack.py:730
+#, python-brace-format
+msgid ""
+"nom de type « {nom} » invalide : minuscules sans accent, chiffres et tirets, commençant par une "
+"lettre (ex. plan-controle)."
+msgstr ""
+"invalid type name “{nom}”: unaccented lowercase letters, digits and hyphens, starting with a "
+"letter (e.g. plan-controle)."
+
+#: mogen/pack.py:742
+msgid "clé « metadonnees » obligatoire (avec « obligatoires: [...] »)."
+msgstr "key “metadonnees” required (with “obligatoires: [...]”)."
+
+#: mogen/pack.py:745
+msgid "« metadonnees »"
+msgstr "“metadonnees”"
+
+#: mogen/pack.py:748 mogen/pack.py:749 mogen/pack.py:750
+msgid "dans « metadonnees »"
+msgstr "in “metadonnees”"
+
+#: mogen/pack.py:753
+#, python-brace-format
+msgid "métadonnée « {nom_meta} » citée plusieurs fois."
+msgstr "metadata “{nom_meta}” listed several times."
+
+#: mogen/pack.py:762
+#, python-brace-format
+msgid "« revision » doit valoir {valeurs} ; lu « {valeur} »."
+msgstr "“revision” must be {valeurs}; read “{valeur}”."
+
+#: mogen/pack.py:801
+msgid "« operatoire »"
+msgstr "“operatoire”"
+
+#: mogen/pack.py:805 mogen/pack.py:808
+msgid "dans « operatoire »"
+msgstr "in “operatoire”"
+
+#: mogen/pack.py:814
+msgid "« niveaux » doit être une liste d'éléments « - nom: … »."
+msgstr "“niveaux” must be a list of “- nom: …” items."
+
+#: mogen/pack.py:818
+#, python-brace-format
+msgid "au plus {maximum} niveaux de groupes au-dessus des étapes ({nombre} définis)."
+msgstr "at most {maximum} levels of groups above the steps ({nombre} defined)."
+
+#: mogen/pack.py:828
+msgid "chaque niveau"
+msgstr "each level"
+
+#: mogen/pack.py:831
+#, python-brace-format
+msgid "dans le niveau {numero}"
+msgstr "in level {numero}"
+
+#: mogen/pack.py:845
+msgid "« etapes_hors_groupe » doit valoir true ou false."
+msgstr "“etapes_hors_groupe” must be true or false."
+
+#: mogen/pack.py:850
+#, python-brace-format
+msgid "« numerotation » doit valoir {possibles} ; lu « {numerotation} »."
+msgstr "“numerotation” must be {possibles}; read “{numerotation}”."
+
+#: mogen/pack.py:860
+msgid "« sections » doit être une liste d'éléments « - id: … »."
+msgstr "“sections” must be a list of “- id: …” items."
+
+#: mogen/pack.py:866
+msgid "chaque section"
+msgstr "each section"
+
+#: mogen/pack.py:869 mogen/pack.py:870 mogen/pack.py:871
+msgid "dans une section"
+msgstr "in a section"
+
+#: mogen/pack.py:874
+msgid "« obligatoire » doit valoir true ou false."
+msgstr "“obligatoire” must be true or false."
+
+#: mogen/pack.py:880
+msgid "« references » doit valoir true ou false."
+msgstr "“references” must be true or false."
+
+#: mogen/pack.py:886
+#, python-brace-format
+msgid ""
+"identifiant de section « {identifiant} » invalide : minuscules sans accent, chiffres et tirets, "
+"commençant par une lettre."
+msgstr ""
+"invalid section identifier “{identifiant}”: unaccented lowercase letters, digits and hyphens, "
+"starting with a letter."
+
+#: mogen/pack.py:891
+#, python-brace-format
+msgid "section « {identifiant} » définie deux fois."
+msgstr "section “{identifiant}” defined twice."
+
+#: mogen/pack.py:899
+msgid "clé « types_blocs » obligatoire (un style Word par type de bloc)."
+msgstr "key “types_blocs” required (one Word style per block type)."
+
+#: mogen/pack.py:902
+msgid "« types_blocs »"
+msgstr "“types_blocs”"
+
+#: mogen/pack.py:908
+#, python-brace-format
+msgid "dans le type de bloc « {type_bloc} »"
+msgstr "in the block type “{type_bloc}”"
+
+#: mogen/pack.py:910
+#, python-brace-format
+msgid "type de bloc « {type_bloc} » invalide : minuscules sans accent, chiffres et tirets."
+msgstr "invalid block type “{type_bloc}”: unaccented lowercase letters, digits and hyphens."
+
+#: mogen/pack.py:916
+#, python-brace-format
+msgid "type de bloc « {type_bloc} » réservé aux schémas blocs de MOGen : choisissez un autre nom."
+msgstr "block type “{type_bloc}” is reserved for MOGen block diagrams: choose another name."
+
+#: mogen/pack.py:919
+#, python-brace-format
+msgid "le type de bloc « {type_bloc} »"
+msgstr "the block type “{type_bloc}”"
+
+#: mogen/pack.py:930
+msgid "« types_blocs » doit définir au moins un type de bloc."
+msgstr "“types_blocs” must define at least one block type."
+
+#: mogen/pack.py:951
+msgid "« rendu »"
+msgstr "“rendu”"
+
+#: mogen/pack.py:961
+#, python-brace-format, python-format
+msgid "« format_date » invalide : « {format_date} » (ex. %d/%m/%Y)."
+msgstr "invalid “format_date”: “{format_date}” (e.g. %d/%m/%Y)."
+
+#: mogen/pack.py:968
+msgid "« figure »"
+msgstr "“figure”"
+
+#: mogen/pack.py:976
+msgid ""
+"palette donnée deux fois (« rendu.palette » et « rendu.figure.palette ») : gardez seulement « "
+"rendu.palette »."
+msgstr "palette given twice (“rendu.palette” and “rendu.figure.palette”): keep only “rendu.palette”."
+
+#: mogen/pack.py:1010
+msgid "dans « figure »"
+msgstr "in “figure”"
+
+#: mogen/pack.py:1014
+#, python-brace-format
+msgid "« disposition » doit valoir {possibles} ; lu « {disposition} »."
+msgstr "“disposition” must be {possibles}; read “{disposition}”."
+
+#: mogen/pack.py:1043
+#, python-brace-format
+msgid ""
+"« palette » doit être une liste de 1 à {maximum} couleurs « #RRGGBB » entre guillemets, ex. "
+"[\"#0E7C86\", \"#263238\"]."
+msgstr ""
+"“palette” must be a list of 1 to {maximum} “#RRGGBB” colours in quotes, e.g. [\"#0E7C86\", "
+"\"#263238\"]."
+
+#: mogen/pack.py:1062
+#, python-brace-format
+msgid ""
+"« police » doit être un fichier {possibles} placé dans le dossier du pack (chemin relatif, ex. « "
+"polices/DejaVuSans-Bold.ttf ») ; lu « {valeur} »."
+msgstr ""
+"“police” must be a {possibles} file placed in the pack folder (relative path, e.g. “polices"
+"/DejaVuSans-Bold.ttf”); read “{valeur}”."
+
+#: mogen/pack.py:1108
+#, python-brace-format
+msgid "{message} (demandé par {fichier})"
+msgstr "{message} (required by {fichier})"
+
+#: mogen/pack.py:1157
+#, python-brace-format
+msgid "écriture de l'archive impossible : {erreur}"
+msgstr "cannot write the archive: {erreur}"
+
+#: mogen/pack.py:1187
+#, python-brace-format
+msgid "nom de pack « {nom} » invalide : lettres sans accent, chiffres, « - », « _ » et « . » uniquement."
+msgstr "invalid pack name “{nom}”: unaccented letters, digits, “-”, “_” and “.” only."
+
+#: mogen/pack.py:1191
+#, python-brace-format
+msgid "le pack « {nom} » existe déjà ({destination}) ; utilisez l'option de remplacement pour l'écraser."
+msgstr "the pack “{nom}” already exists ({destination}); use the replace option to overwrite it."
+
+#: mogen/pack.py:1197
+#, python-brace-format
+msgid "archive illisible « {fichier} » : {erreur}"
+msgstr "unreadable archive “{fichier}”: {erreur}"
+
+#: mogen/pack.py:1225
+#, python-brace-format
+msgid "installation impossible dans {destination} : {erreur}"
+msgstr "cannot install in {destination}: {erreur}"
+
+#: mogen/pack.py:1281
+#, python-brace-format
+msgid "nom de pack invalide « {nom} »."
+msgstr "invalid pack name “{nom}”."
+
+#: mogen/pack.py:1316
+#, python-brace-format
+msgid ""
+"pack « {nom} » introuvable sur ce poste (dossier {dossier_packs}) ; packs installés : "
+"{disponibles}. Installez ce pack ou choisissez-en un autre (clé « pack: »)."
+msgstr ""
+"pack “{nom}” not found on this computer (folder {dossier_packs}); installed packs: {disponibles}."
+" Install this pack or choose another one (“pack:” key)."
+
+#: mogen/rendu_docx.py:352
+#, python-brace-format
+msgid ""
+"champ mal écrit dans le modèle Word : {detail}. Vérifiez les {{{{ … }}}} et {{%tr … %}} (tapez "
+"chaque balise d'un seul trait : une balise corrigée lettre par lettre peut être découpée par "
+"Word)."
+msgstr ""
+"badly written field in the Word template: {detail}. Check the {{{{ … }}}} and {{%tr … %}} (type "
+"each tag in one go: a tag corrected letter by letter may be split up by Word)."
+
+#: mogen/rendu_docx.py:378
+msgid ""
+"repère {{ corps }} absent du corps du modèle Word (il ne doit pas être dans l'en-tête ou le pied "
+"de page) : c'est là que MOGen écrit les étapes."
+msgstr ""
+"marker {{ corps }} missing from the body of the Word template (it must not be in the header or "
+"footer): this is where MOGen writes the steps."
+
+#: mogen/rendu_docx.py:381
+msgid "le repère {{ corps }} figure plusieurs fois dans le modèle Word ; il doit être unique."
+msgstr "the marker {{ corps }} appears several times in the Word template; it must be unique."
+
+#: mogen/rendu_docx.py:385
+msgid "le repère {{ corps }} doit être seul dans son paragraphe (aucun autre texte sur la même ligne)."
+msgstr "the marker {{ corps }} must be alone in its paragraph (no other text on the same line)."
+
+#: mogen/rendu_docx.py:388
+msgid "le repère {{ corps }} doit être dans le texte principal, pas dans un tableau ni une zone de texte."
+msgstr "the marker {{ corps }} must be in the main text, not in a table or a text box."
+
+#: mogen/rendu_docx.py:454
+msgid "c'est un modèle .dotx : ouvrez-le dans Word et enregistrez-le au format « Document Word (.docx) »"
+msgstr "this is a .dotx template: open it in Word and save it as “Word Document (.docx)”"
+
+#: mogen/rendu_docx.py:456
+#, python-brace-format
+msgid "modèle Word illisible : {message}."
+msgstr "unreadable Word template: {message}."
+
+#: mogen/rendu_docx.py:462
+#, python-brace-format
+msgid ""
+"style « {nom_style} » ({usage}) absent du modèle Word : créez ce style de paragraphe dans Word. "
+"S'il s'agit d'un style prédéfini (Légende, Titre 2…), appliquez-le une fois dans le modèle pour "
+"que Word l'y enregistre."
+msgstr ""
+"style “{nom_style}” ({usage}) missing from the Word template: create this paragraph style in "
+"Word. If it is a built-in style (Caption, Heading 2…), apply it once in the template so that Word"
+" saves it there."
+
+#: mogen/rendu_docx.py:471
+#, python-brace-format
+msgid ""
+"{probleme} : les blocs en liste « {forme} » ne pourront pas être générés (réglage "
+"rendu.style_liste_{forme} de structure.yaml)."
+msgstr ""
+"{probleme}: “{forme}” list blocks cannot be generated (setting rendu.style_liste_{forme} of "
+"structure.yaml)."
+
+#: mogen/rendu_docx.py:481
+#, python-brace-format
+msgid ""
+"style de caractère « {nom_reference} » absent du modèle Word : les références à un autre document"
+" (DOC012…) seront écrites sans mise en forme particulière. Créez ce style dans Word (type « "
+"Caractère »), ou changez rendu.style_reference_document dans structure.yaml."
+msgstr ""
+"character style “{nom_reference}” missing from the Word template: references to another document "
+"(DOC012…) will be written without special formatting. Create this style in Word (type "
+"“Character”), or change rendu.style_reference_document in structure.yaml."
+
+#: mogen/rendu_docx.py:490
+#, python-brace-format
+msgid "champ mal écrit dans le modèle Word : {detail}."
+msgstr "badly written field in the Word template: {detail}."
+
+#: mogen/rendu_docx.py:496
+#, python-brace-format
+msgid ""
+"champ {{{{ {variable} }}}} du modèle Word inconnu : il restera vide (champs possibles : "
+"{connues})."
+msgstr ""
+"unknown field {{{{ {variable} }}}} in the Word template: it will stay empty (possible fields: "
+"{connues})."
+
+#: mogen/rendu_docx.py:500
+msgid ""
+"repère {{ corps }} absent du modèle Word : ajoutez un paragraphe contenant seulement {{ corps }} "
+"là où doivent venir les étapes."
+msgstr ""
+"marker {{ corps }} missing from the Word template: add a paragraph containing only {{ corps }} "
+"where the steps are to go."
+
+#: mogen/rendu_docx.py:949 mogen/rendu_docx.py:992 mogen/rendu_docx.py:1003
+#, python-brace-format
+msgid "image illisible « {fichier} » : {erreur}"
+msgstr "unreadable image “{fichier}”: {erreur}"
+
+#: mogen/rendu_docx.py:996
+#, python-brace-format
+msgid "annotations de la figure « {titre} » : {erreur}"
+msgstr "annotations of the figure “{titre}”: {erreur}"
+
+#: mogen/rendu_docx.py:1059
+#, python-brace-format
+msgid "schéma bloc : {erreur}"
+msgstr "block diagram: {erreur}"
+
+#: mogen/rendu_docx.py:1210
+#, python-brace-format
+msgid ""
+"style de liste « {nom_style} » absent du modèle Word (appliquez-le une fois dans le modèle pour "
+"que Word l'y enregistre)"
+msgstr ""
+"list style “{nom_style}” missing from the Word template (apply it once in the template so that "
+"Word saves it there)"
+
+#: mogen/rendu_docx.py:1214
+#, python-brace-format
+msgid ""
+"le style « {nom_style} » n'a pas de puce ni de numérotation (Word : Modifier le style › Format › "
+"Numérotation)"
+msgstr "the style “{nom_style}” has no bullet or numbering (Word: Modify Style › Format › Numbering)"
+
+#: mogen/rendu_docx.py:1222
+#, python-brace-format
+msgid "la numérotation du style « {nom_style} » est introuvable dans le modèle Word"
+msgstr "the numbering of the style “{nom_style}” cannot be found in the Word template"
+
+#: mogen/rendu_docx.py:1240
+#, python-brace-format
+msgid "{probleme} : le document contient des blocs en liste « {forme} »."
+msgstr "{probleme}: the document contains “{forme}” list blocks."
+
+#: mogen/rendu_docx.py:1358
+#, python-brace-format
+msgid ""
+"impossible de remplacer {fichier} : le document est probablement ouvert dans Word ; fermez-le "
+"puis relancez la génération."
+msgstr ""
+"cannot replace {fichier}: the document is probably open in Word; close it then run the generation"
+" again."
+
+#: mogen/rendu_docx.py:1362
+#, python-brace-format
+msgid "écriture impossible de {chemin} : {erreur}"
+msgstr "cannot write {chemin}: {erreur}"
+
+#: mogen/structure.py:70
+msgid "lettres majuscules (A, B, C…)"
+msgstr "capital letters (A, B, C…)"
+
+#: mogen/structure.py:71
+msgid "chiffres (01, 02, 03…)"
+msgstr "digits (01, 02, 03…)"
+
+#: mogen/validateur.py:71
+msgid ""
+"minuscules sans accent, chiffres et tirets, commençant par une lettre, 32 caractères au plus (ex."
+" « demontage-carter »)"
+msgstr ""
+"unaccented lowercase letters, digits and hyphens, starting with a letter, 32 characters at most "
+"(e.g. “demontage-carter”)"
+
+#: mogen/validateur.py:194
+#, python-brace-format
+msgid "métadonnée obligatoire absente : « {nom} »."
+msgstr "required metadata missing: “{nom}”."
+
+#: mogen/validateur.py:197
+#, python-brace-format
+msgid "la métadonnée « {nom} » est vide."
+msgstr "the metadata “{nom}” is empty."
+
+#: mogen/validateur.py:203
+#, python-brace-format
+msgid ""
+"métadonnée « {nom} » non prévue par la structure « {structure} » (faute de frappe ?) ; champs "
+"prévus : {prevues}."
+msgstr ""
+"metadata “{nom}” not provided for by the structure “{structure}” (typo?); expected fields: "
+"{prevues}."
+
+#: mogen/validateur.py:216
+#, python-brace-format
+msgid ""
+"type de document « {type_document} » : le pack ne prévoit pas ce type, les règles du type « {nom}"
+" » sont utilisées."
+msgstr ""
+"document type “{type_document}”: the pack does not provide this type, the rules of the type "
+"“{nom}” are used."
+
+#: mogen/validateur.py:224
+#, python-brace-format
+msgid "date du document illisible « {date} » : utilisez le format AAAA-MM-JJ (ex. 2026-10-27)."
+msgstr "unreadable document date “{date}”: use the YYYY-MM-DD format (e.g. 2026-10-27)."
+
+#: mogen/validateur.py:258
+msgid "ligne d'historique sans indice de révision."
+msgstr "history line without a revision index."
+
+#: mogen/validateur.py:261
+#, python-brace-format
+msgid "indice de révision « {indice} » : format attendu {description}."
+msgstr "revision index “{indice}”: expected format {description}."
+
+#: mogen/validateur.py:266
+#, python-brace-format
+msgid "révision « {indice} » en double dans l'historique (déjà présente ligne {ligne})."
+msgstr "revision “{indice}” duplicated in the history (already present on line {ligne})."
+
+#: mogen/validateur.py:273
+#, python-brace-format
+msgid "révision « {indice} » hors ordre : l'historique doit aller de la plus ancienne à la plus récente."
+msgstr "revision “{indice}” out of order: the history must go from the oldest to the most recent."
+
+#: mogen/validateur.py:279
+#, python-brace-format
+msgid "révision « {indice} » sans date."
+msgstr "revision “{indice}” without a date."
+
+#: mogen/validateur.py:283
+#, python-brace-format
+msgid "révision « {indice} » datée du {date}, avant la révision précédente ({date_precedente})."
+msgstr "revision “{indice}” dated {date}, before the previous revision ({date_precedente})."
+
+#: mogen/validateur.py:289
+#, python-brace-format
+msgid "révision « {indice} » sans auteur."
+msgstr "revision “{indice}” without an author."
+
+#: mogen/validateur.py:290
+#, python-brace-format
+msgid "révision « {indice} » sans objet."
+msgstr "revision “{indice}” without a purpose."
+
+#: mogen/validateur.py:303
+#, python-brace-format
+msgid "révision courante « {courante} » : format attendu {description}."
+msgstr "current revision “{courante}”: expected format {description}."
+
+#: mogen/validateur.py:307
+msgid "historique vide : la révision courante doit y figurer avec sa date, son auteur et son objet."
+msgstr "empty history: the current revision must appear in it with its date, author and purpose."
+
+#: mogen/validateur.py:313
+#, python-brace-format
+msgid "la révision courante « {courante} » ne figure pas dans l'historique."
+msgstr "the current revision “{courante}” does not appear in the history."
+
+#: mogen/validateur.py:318
+#, python-brace-format
+msgid ""
+"la révision courante « {courante} » n'est pas la dernière de l'historique (dernière : « {indice} "
+"»)."
+msgstr "the current revision “{courante}” is not the last one in the history (last: “{indice}”)."
+
+#: mogen/validateur.py:325
+#, python-brace-format
+msgid "date du document ({date}) différente de celle de la dernière révision ({date_revision})."
+msgstr "document date ({date}) differs from that of the last revision ({date_revision})."
+
+#: mogen/validateur.py:345
+#, python-brace-format
+msgid "à ajouter : {manquants}"
+msgstr "to add: {manquants}"
+
+#: mogen/validateur.py:348
+#, python-brace-format
+msgid "plus cités : {en_trop}"
+msgstr "no longer cited: {en_trop}"
+
+#: mogen/validateur.py:350
+#, python-brace-format
+msgid ""
+"la liste des documents de référence n'est plus à jour ({details}) — bouton « Mettre à jour la "
+"liste des documents de référence » de la section."
+msgstr ""
+"the list of reference documents is out of date ({details}) — “Update the list of reference "
+"documents” button of the section."
+
+#: mogen/validateur.py:352
+msgid " ; "
+msgstr "; "
+
+#: mogen/validateur.py:365
+#, python-brace-format
+msgid "section « {identifiant} » en double (déjà présente ligne {ligne})."
+msgstr "section “{identifiant}” duplicated (already present on line {ligne})."
+
+#: mogen/validateur.py:371
+#, python-brace-format
+msgid "section « {identifiant} » inconnue de la structure « {nom} » ; sections possibles : {connues}."
+msgstr "section “{identifiant}” unknown to the structure “{nom}”; possible sections: {connues}."
+
+#: mogen/validateur.py:376
+#, python-brace-format
+msgid "la section « {identifiant} » ne contient aucun bloc."
+msgstr "the section “{identifiant}” contains no block."
+
+#: mogen/validateur.py:385
+#, python-brace-format
+msgid "section obligatoire absente : « {identifiant} » ({titre_defaut})."
+msgstr "required section missing: “{identifiant}” ({titre_defaut})."
+
+#: mogen/validateur.py:394
+msgid "le document ne contient aucune étape."
+msgstr "the document contains no step."
+
+#: mogen/validateur.py:399
+#, python-brace-format
+msgid "l'étape {numero}"
+msgstr "step {numero}"
+
+#: mogen/validateur.py:404
+#, python-brace-format
+msgid ""
+"identifiant « {identifiant} » en double ({nom} ; déjà utilisé ligne {ligne}) : les références ne "
+"sauraient pas quelle étape viser."
+msgstr ""
+"identifier “{identifiant}” duplicated ({nom}; already used on line {ligne}): references would not"
+" know which step to target."
+
+#: mogen/validateur.py:412
+#, python-brace-format
+msgid "{nom} n'a pas de titre (ou cochez « Titres d'étape facultatifs » dans les métadonnées)."
+msgstr "{nom} has no title (or tick “Optional step titles” in the metadata)."
+
+#: mogen/validateur.py:415
+#, python-brace-format
+msgid "{nom} ne contient aucun bloc."
+msgstr "{nom} contains no block."
+
+#: mogen/validateur.py:432
+#, python-brace-format
+msgid ""
+"{nom} est hors {attendu} : le pack « {structure} » demande de ranger chaque étape dans un "
+"{attendu}."
+msgstr ""
+"{nom} is outside any {attendu}: the pack “{structure}” requires each step to be placed in a "
+"{attendu}."
+
+#: mogen/validateur.py:456
+#, python-brace-format
+msgid ""
+"le pack « {nom} » ne prévoit pas de groupes (chapitres…) : « {titre} » ne peut pas être rendu ; "
+"supprimez le groupe ou choisissez un pack qui en prévoit."
+msgstr ""
+"the pack “{nom}” does not provide groups (chapters…): “{titre}” cannot be rendered; delete the "
+"group or choose a pack that provides them."
+
+#: mogen/validateur.py:464
+#, python-brace-format
+msgid "groupe de niveau {niveau} « {titre} » : le pack « {nom} » ne prévoit que {n} niveau."
+msgid_plural "groupe de niveau {niveau} « {titre} » : le pack « {nom} » ne prévoit que {n} niveaux."
+msgstr[0] "level {niveau} group “{titre}”: the pack “{nom}” provides only {n} level."
+msgstr[1] "level {niveau} group “{titre}”: the pack “{nom}” provides only {n} levels."
+
+#: mogen/validateur.py:471
+#, python-brace-format
+msgid "{nom} n'est dans aucun {parent}."
+msgstr "{nom} is not in any {parent}."
+
+#: mogen/validateur.py:475
+#, python-brace-format
+msgid "{nom} n'a pas de titre."
+msgstr "{nom} has no title."
+
+#: mogen/validateur.py:479
+#, python-brace-format
+msgid "{nom} « {titre} » est vide."
+msgstr "{nom} “{titre}” is empty."
+
+#: mogen/validateur.py:485
+#, python-brace-format
+msgid ""
+"{nom} contient à la fois des étapes et des sous-groupes : en numérotation « par_niveau », une "
+"étape et un sous-groupe peuvent porter le même numéro (1.1) ; rangez les étapes dans les sous-"
+"groupes."
+msgstr ""
+"{nom} contains both steps and subgroups: with “par_niveau” numbering, a step and a subgroup may "
+"have the same number (1.1); put the steps in the subgroups."
+
+#: mogen/validateur.py:503
+#, python-brace-format
+msgid "section sans identifiant : ajoutez « id: … » ({forme})."
+msgstr "section without an identifier: add “id: …” ({forme})."
+
+#: mogen/validateur.py:505
+#, python-brace-format
+msgid "étape sans identifiant : ajoutez « id: … » ({forme})."
+msgstr "step without an identifier: add “id: …” ({forme})."
+
+#: mogen/validateur.py:510
+#, python-brace-format
+msgid "identifiant de section « {identifiant} » mal formé : {forme}."
+msgstr "malformed section identifier “{identifiant}”: {forme}."
+
+#: mogen/validateur.py:512
+#, python-brace-format
+msgid "identifiant d'étape « {identifiant} » mal formé : {forme}."
+msgstr "malformed step identifier “{identifiant}”: {forme}."
+
+#: mogen/validateur.py:537
+#, python-brace-format
+msgid "bloc sans type ; types possibles : {types_blocs}."
+msgstr "block without a type; possible types: {types_blocs}."
+
+#: mogen/validateur.py:542
+#, python-brace-format
+msgid "type de bloc « {type_bloc} » inconnu ; types possibles : {types_blocs}."
+msgstr "unknown block type “{type_bloc}”; possible types: {types_blocs}."
+
+#: mogen/validateur.py:545
+msgid "bloc vide : ajoutez un texte ou supprimez le bloc."
+msgstr "empty block: add a text or delete the block."
+
+#: mogen/validateur.py:553
+#, python-brace-format
+msgid ""
+"{n} ligne vide dans une liste : elle est ignorée dans le document (une ligne = un élément de "
+"liste)."
+msgid_plural ""
+"{n} lignes vides dans une liste : elles sont ignorées dans le document (une ligne = un élément de"
+" liste)."
+msgstr[0] "{n} empty line in a list: it is ignored in the document (one line = one list item)."
+msgstr[1] "{n} empty lines in a list: they are ignored in the document (one line = one list item)."
+
+#: mogen/validateur.py:569
+msgid "schéma vide : ajoutez au moins un élément, ou supprimez le bloc."
+msgstr "empty diagram: add at least one element, or delete the block."
+
+#: mogen/validateur.py:575
+#, python-brace-format
+msgid "schéma : identifiant d'élément « {identifiant} » en double."
+msgstr "diagram: element identifier “{identifiant}” duplicated."
+
+#: mogen/validateur.py:579
+msgid "schéma : texte libre vide (élément invisible) ; écrivez un texte ou supprimez l'élément."
+msgstr "diagram: empty free text (invisible element); write a text or delete the element."
+
+#: mogen/validateur.py:585
+#, python-brace-format
+msgid "schéma : la liaison vise l'élément « {bout} », absent du schéma."
+msgstr "diagram: the link targets the element “{bout}”, which is not in the diagram."
+
+#: mogen/validateur.py:588
+#, python-brace-format
+msgid "schéma : la liaison relie l'élément « {de} » à lui-même."
+msgstr "diagram: the link connects the element “{de}” to itself."
+
+#: mogen/validateur.py:591
+#, python-brace-format
+msgid "schéma : liaison « {de} » → « {vers} » en double."
+msgstr "diagram: link “{de}” → “{vers}” duplicated."
+
+#: mogen/validateur.py:606
+#, python-brace-format
+msgid "la figure {rang} de {nom}"
+msgstr "figure {rang} of {nom}"
+
+#: mogen/validateur.py:606
+#, python-brace-format
+msgid "la figure de {nom}"
+msgstr "the figure of {nom}"
+
+#: mogen/validateur.py:620
+#, python-brace-format
+msgid "{designation} n'a pas de titre."
+msgstr "{designation} has no title."
+
+#: mogen/validateur.py:624
+#, python-brace-format
+msgid "{designation} n'indique pas de fichier."
+msgstr "{designation} does not specify a file."
+
+#: mogen/validateur.py:631
+#, python-brace-format
+msgid "format d'image non accepté « {extension} » pour {designation} ; formats acceptés : {formats}."
+msgstr "image format not accepted “{extension}” for {designation}; accepted formats: {formats}."
+
+#: mogen/validateur.py:633
+msgid "(sans extension)"
+msgstr "(no extension)"
+
+#: mogen/validateur.py:640
+#, python-brace-format
+msgid ""
+"{designation} utilise un chemin absolu : placez l'image dans le dossier du document (ex. « "
+"images/… ») pour qu'il reste déplaçable."
+msgstr ""
+"{designation} uses an absolute path: place the image in the document folder (e.g. “images/…”) so "
+"that the document can still be moved."
+
+#: mogen/validateur.py:649
+#, python-brace-format
+msgid ""
+"l'image de {designation} est hors du dossier du document : copiez-la dans son dossier « images » "
+"pour qu'il reste déplaçable."
+msgstr ""
+"the image of {designation} is outside the document folder: copy it into its “images” folder so "
+"that the document can still be moved."
+
+#: mogen/validateur.py:660
+#, python-brace-format
+msgid "image introuvable pour {designation} : « {fichier} » (chemin relatif au dossier du document)."
+msgstr "image not found for {designation}: “{fichier}” (path relative to the document folder)."
+
+#: mogen/validateur.py:678
+#, python-brace-format
+msgid ""
+"référence « {document}#{etape} » : une référence vise un document entier, la partie « #{etape} » "
+"est ignorée (seule la référence {document} est écrite dans le Word)."
+msgstr ""
+"reference “{document}#{etape}”: a reference targets a whole document, the “#{etape}” part is "
+"ignored (only the reference {document} is written in the Word file)."
+
+#: mogen/validateur.py:685
+#, python-brace-format
+msgid "référence vers l'étape « {etape} », qui n'existe pas dans ce document."
+msgstr "reference to the step “{etape}”, which does not exist in this document."
+
+#: mogen/gui/localisation.py:111
+msgid "Métadonnées"
+msgstr "Metadata"
+
+#: mogen/gui/localisation.py:113
+msgid "Historique"
+msgstr "History"
+
+#: mogen/gui/localisation.py:115
+msgid "Introduction"
+msgstr "Introduction"
+
+#: mogen/gui/localisation.py:120
+msgid "Étape"
+msgstr "Step"
+
+#: mogen/gui/localisation.py:125
+#, python-brace-format
+msgid "Groupe {numero}"
+msgstr "Group {numero}"
+
+#: mogen/gui/localisation.py:127
+msgid "Groupe"
+msgstr "Group"
+
+#: mogen/gui/localisation.py:132
+#, python-brace-format
+msgid "Section {identifiant}"
+msgstr "Section {identifiant}"
+
+#: mogen/gui/localisation.py:134
+#, python-brace-format
+msgid " › bloc {numero}"
+msgstr " › block {numero}"
+

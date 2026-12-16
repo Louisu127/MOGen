@@ -1,0 +1,94 @@
+# structure-procedure.yaml — Type de document « procédure » du pack « exemple ».
+#
+# Fichier COMPLET (D57) : il se lit seul, rien n'est hérité de structure.yaml.
+# Seul modele.docx est partagé avec le type « mode-operatoire » (même charte).
+# Un document est de ce type quand sa métadonnée « type » vaut « procedure ».
+# Exemple livré : exemples\EXP002_consignation-des-machines.mogen.
+#
+# Ce qui distingue ce type du mode opératoire :
+#   - sections avant la partie opératoire (Objet obligatoire, Domaine
+#     d'application, Responsabilités, Documents de référence) ;
+#   - éléments de la partie opératoire nommés « Tâche » (« Tâche 1.2 – … ») ;
+#   - chapitres obligatoires et numérotation par niveau (1.1, 1.2, 2.1…) ;
+#   - indice de révision en nombres (01, 02…) ;
+#   - figures à côté du texte par défaut.
+# Référence complète : ARCHITECTURE.md, section 6.
+
+nom: procedure
+# Nom affiché du type ; obligatoire dans un fichier de type supplémentaire.
+libelle: Procédure
+
+metadonnees:
+  obligatoires: [reference, titre, type, revision, auteur, date]
+  facultatives: [verificateur, approbateur]
+
+# Indices 01, 02… : à écrire entre guillemets dans le document (revision: "02").
+revision: nombres
+
+sections:
+  - id: objet
+    titre: Objet
+    obligatoire: true            # une procédure dit toujours ce qu'elle encadre
+  - id: domaine-application
+    titre: Domaine d'application
+  - id: responsabilites
+    titre: Responsabilités
+  - id: documents-reference
+    titre: Documents de référence
+    references: true             # bouton « + Liste des documents de référence »
+
+operatoire:
+  # Nom des éléments de la partie opératoire : « Tâche » au lieu d'« Étape »
+  # (arbre de l'éditeur, boutons, messages, titres dans le Word).
+  element: Tâche
+  niveaux:
+    - nom: Chapitre
+      format_titre: "{numero}. {titre}"
+      style_titre: Titre 2
+  # false : chaque tâche doit être rangée dans un chapitre.
+  etapes_hors_groupe: false
+  # par_niveau : tâches numérotées d'après leur chapitre (Tâche 1.1, 1.2, 2.1…).
+  numerotation: par_niveau
+
+types_blocs:
+  explication:
+    style: MOGen Explication
+  remarque:
+    style: MOGen Remarque
+    prefixe: "Remarque : "
+  attention:
+    style: MOGen Attention
+    prefixe: "ATTENTION : "
+  danger:
+    style: MOGen Danger
+    prefixe: "DANGER : "
+
+rendu:
+  titre_partie_etapes: Déroulement
+  style_titre_section: Titre 1
+  style_titre_partie_etapes: Titre 1
+  style_titre_etape: Titre 3
+  # Formats des titres et des références : ceux-ci sont les valeurs par défaut
+  # d'un type dont l'élément est « Tâche » ; écrits ici pour être visibles.
+  format_titre_etape: "Tâche {numero} – {titre}"
+  format_titre_etape_sans_titre: "Tâche {numero}"
+  format_reference: "tâche {numero}"
+  format_date: "%d/%m/%Y"
+  style_liste_puces: Liste à puces
+  style_liste_numeros: Liste numérotée
+  style_reference_document: MOGen Référence
+  # Pas de clé « palette » : la palette par défaut de MOGen (22 couleurs, les
+  # mêmes que dans structure.yaml) s'applique.
+  figure:
+    # Figures à droite du texte par défaut pour ce type ; chaque tâche peut
+    # choisir « dessous » dans l'éditeur.
+    disposition: cote
+    par_rangee: 2
+    resolution: 200
+    police: polices/DejaVuSans-Bold.ttf
+    largeur_max: 0.8
+    hauteur_max: 0.45
+    largeur_colonne: 0.45
+    style: MOGen Figure
+    style_legende: Légende
+    format_legende: "Figure {numero} – {titre}"

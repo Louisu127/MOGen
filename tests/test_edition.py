@@ -73,7 +73,7 @@ class TestStructure(unittest.TestCase):
     def test_section_a_sa_place(self):
         document = document_simple()  # contient « epi »
         self.assertEqual(edition.sections_disponibles(document, STRUCTURE_PAR_DEFAUT),
-                         ["materiel", "outillage", "prerequis"])
+                         ["materiel", "outillage", "prerequis", "documents-reference"])
         self.assertEqual(edition.nouvelle_section(document, "materiel", STRUCTURE_PAR_DEFAUT), 0)
         self.assertEqual(edition.nouvelle_section(document, "prerequis", STRUCTURE_PAR_DEFAUT), 2)
         self.assertEqual([s.identifiant for s in document.sections],

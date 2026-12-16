@@ -15,6 +15,11 @@ métadonnées principales (référence, titre, révision, date…).
     ├── Presses\\PRO-012_carter.mogen
     └── Tours\\PRO-020_broche.mogen
 
+Les **documents existants hors MOGen** (Word, PDF déjà écrits) y sont
+représentés par des fiches « épouvantails » ``.mogenref`` (D65, module
+``existants``), indexées comme les ``.mogen`` (``Fiche.nature`` =
+« existant ») : elles comptent pour les références et les doublons.
+
 L'index sert au catalogue de l'éditeur (recherche, ouverture), au contrôle
 des références de document (format, unicité, numérotation automatique, D48),
 et servira aux étapes suivantes : références entre documents, révisions
@@ -65,11 +70,16 @@ Références de document (D48, étape 15)
 Règles choisies par l'auteur, appliquées aux documents **rangés dans la
 bibliothèque** (un document rangé ailleurs n'est pas contrôlé) :
 
-- **Format** : préfixe de 1 à 9 lettres majuscules, puis le numéro, **sans
-  séparateur**, sur **3 chiffres** (zéros devant : « PRO012 »). Au-delà de
-  999, le numéro garde ses chiffres (« PRO1000 »). Une référence hors format
-  donne un simple **avertissement** (``controler_reference``), avec une
-  proposition quand elle est évidente (« PRO-012 » → « PRO012 »).
+- **Format** (D64, révisé à l'étape 21 pour suivre les références de
+  l'entreprise de l'auteur) : préfixe de **2 à 4 lettres majuscules**, puis le
+  numéro, **sans séparateur**, sur **2 ou 3 chiffres** (« PRO12 », « PRO012 »).
+  Une référence hors format donne un simple **avertissement**
+  (``controler_reference``), avec une proposition quand elle est évidente
+  (« PRO-012 » → « PRO012 »).
+- **PRO12 et PRO012 désignent le même document** (choix de l'auteur) : deux
+  références sont comparées sur leur préfixe et la **valeur** de leur numéro
+  (``cle_reference``), majuscules ignorées. Une simple différence de zéro
+  devant ne peut donc pas créer deux fiches pour un même document.
 - **Unicité** dans la bibliothèque : une référence déjà portée par un autre
   document est une **erreur** des diagnostics, et l'éditeur **refuse
   l'enregistrement** en nommant ce document (``reference_en_double``).
@@ -83,7 +93,10 @@ bibliothèque** (un document rangé ailleurs n'est pas contrôlé) :
   (``activer_numerotation``). Numéro attribué = 1 + le plus grand du
   compteur et des numéros présents dans l'index : un numéro n'est jamais
   réutilisé, même si le document qui le portait a été supprimé depuis
-  l'activation.
+  l'activation. Le numéro attribué est **toujours écrit sur 3 chiffres**
+  (« PRO013 », même après « PRO12 », choix de l'auteur) ; au-delà de 999, plus
+  aucun numéro n'est attribué pour ce préfixe (``prochaine_reference`` rend
+  ``None`` et l'éditeur l'explique).
 - Les options sont dans un **fichier à part** de l'index : l'index est une
   donnée recalculable (« Actualiser » le reconstruit), les options sont des
   réglages de l'utilisateur et ne doivent pas être perdus avec lui.
@@ -111,9 +124,14 @@ from pathlib import Path
 
 from . import archive
 from .erreurs import Cible, Diagnostics, ErreurConfiguration, ErreurSaisie, Position
+from .traduction import N_, _, ngettext
 
 #: Nom du fichier d'index, à la racine du dossier de la bibliothèque.
 NOM_INDEX = "bibliotheque_mogen.json"
+
+#: Extension des fichiers épouvantails des documents existants hors MOGen
+#: (D65 ; la même constante est dans ``existants``, qui dépend de ce module).
+EXTENSION_EXISTANT = ".mogenref"
 
 #: Version du format de l'index écrite par ce module. Un index d'une version
 #: plus récente n'est ni lu ni réécrit (un MOGen plus ancien perdrait ce
@@ -126,33 +144,44 @@ NOM_OPTIONS = "bibliotheque_mogen_options.json"
 #: Version du format du fichier d'options (même règle que ``FORMAT_INDEX``).
 FORMAT_OPTIONS = 1
 
-#: Forme d'une référence (D48) : préfixe de 1 à 9 lettres majuscules (A à Z,
-#: sans accent), puis au moins 3 chiffres, sans séparateur. ``[0-9]`` et non
-#: ``\d`` : ``\d`` accepterait aussi des chiffres d'autres écritures.
-MOTIF_REFERENCE = re.compile(r"([A-Z]{1,9})([0-9]{3,})")
+#: Forme d'une référence (D48, D64) : préfixe de 2 à 4 lettres majuscules
+#: (A à Z, sans accent), puis 2 ou 3 chiffres, sans séparateur. ``[0-9]`` et
+#: non ``\d`` : ``\d`` accepterait aussi des chiffres d'autres écritures.
+MOTIF_REFERENCE = re.compile(r"([A-Z]{2,4})([0-9]{2,3})")
 
 #: Forme d'un préfixe seul (« PRO »), pour la numérotation automatique.
-MOTIF_PREFIXE = re.compile(r"[A-Z]{1,9}")
+MOTIF_PREFIXE = re.compile(r"[A-Z]{2,4}")
 
-#: Nombre minimal de chiffres du numéro (zéros ajoutés devant).
+#: Nombre de chiffres des numéros **attribués** par MOGen (numérotation
+#: automatique, propositions de correction) : toujours 3 (choix de l'auteur).
 CHIFFRES_NUMERO = 3
 
-#: Rappel du format, utilisé dans les messages.
-TEXTE_FORMAT_REFERENCE = ("1 à 9 lettres majuscules puis un numéro de 3 chiffres, "
-                          "sans séparateur (ex. PRO012)")
+#: Plus grand numéro possible (3 chiffres au plus, D64).
+NUMERO_MAXIMAL = 10 ** CHIFFRES_NUMERO - 1
+
+#: Rappel du format, utilisé dans les messages. Marqué ``N_`` : traduit à
+#: l'emploi, ``_(TEXTE_FORMAT_REFERENCE)`` (D72).
+TEXTE_FORMAT_REFERENCE = N_("2 à 4 lettres majuscules puis un numéro de 2 ou 3 chiffres, "
+                            "sans séparateur (ex. PRO012 ou PRO12)")
 
 
 def formater_reference(prefixe: str, numero: int) -> str:
-    """Référence d'un préfixe et d'un numéro : (« PRO », 12) → « PRO012 »."""
+    """Référence d'un préfixe et d'un numéro, sur 3 chiffres : (« PRO », 12) → « PRO012 ».
+
+    Exceptions :
+        ValueError : numéro hors de 1 à 999 (il ne tiendrait pas dans le format).
+    """
+    if not 1 <= numero <= NUMERO_MAXIMAL:
+        raise ValueError(f"numéro {numero} hors de 1 à {NUMERO_MAXIMAL}")
     return f"{prefixe}{numero:0{CHIFFRES_NUMERO}d}"
 
 
 def analyser_reference(texte) -> tuple[str, int] | None:
     """Préfixe et numéro d'une référence au format de la bibliothèque, sinon ``None``.
 
-    « PRO012 » → (« PRO », 12). Refusés : séparateur (« PRO-012 »),
-    minuscules, moins de 3 chiffres (« PRO12 »), zéros en trop (« PRO0012 »,
-    qui serait sinon un second nom de PRO012), numéro 0 (« PRO000 »).
+    « PRO012 » → (« PRO », 12) ; « PRO12 » → (« PRO », 12) aussi (D64).
+    Refusés : séparateur (« PRO-012 »), minuscules, 1 lettre ou plus de 4,
+    1 chiffre ou plus de 3 (« PRO0012 »), numéro 0 (« PRO000 », « PRO00 »).
     """
     if not isinstance(texte, str):
         return None
@@ -161,39 +190,56 @@ def analyser_reference(texte) -> tuple[str, int] | None:
         return None
     prefixe, chiffres = trouve.groups()
     numero = int(chiffres)
-    if numero == 0 or formater_reference(prefixe, numero) != f"{prefixe}{chiffres}":
+    if numero == 0:
         return None
     return prefixe, numero
 
 
 def prefixe_valide(texte: str) -> bool:
-    """Vrai si ``texte`` est un préfixe seul (« PRO ») : 1 à 9 lettres majuscules."""
+    """Vrai si ``texte`` est un préfixe seul (« PRO ») : 2 à 4 lettres majuscules."""
     return isinstance(texte, str) and MOTIF_PREFIXE.fullmatch(texte.strip()) is not None
 
 
 def proposer_reference(texte: str) -> str | None:
     """Référence au format la plus proche d'une saisie hors format, ou ``None``.
 
-    Proposition seulement quand la correction est évidente : lettres puis
-    chiffres, séparés ou non par des espaces, tirets, points, barres
-    obliques ou soulignés (« pro-12 » → « PRO012 »). Rien n'est corrigé
-    automatiquement : la proposition apparaît dans le message.
+    Proposition seulement quand la correction est évidente : 2 à 4 lettres
+    puis un numéro de 1 à 999, séparés ou non par des espaces, tirets,
+    points, barres obliques ou soulignés. Les chiffres tapés sont gardés
+    s'ils sont 2 ou 3 (« pro-12 » → « PRO12 », « PRO-012 » → « PRO012 ») ;
+    un seul chiffre est complété sur 3 (« MO_5 » → « MO005 »). Rien n'est
+    corrigé automatiquement : la proposition apparaît dans le message.
     """
     if not isinstance(texte, str):
         return None
-    trouve = re.fullmatch(r"\s*([A-Za-z]{1,9})[\s\-_./]*([0-9]{1,})\s*", texte)
+    trouve = re.fullmatch(r"\s*([A-Za-z]{2,4})[\s\-_./]*([0-9]{1,})\s*", texte)
     if trouve is None:
         return None
-    numero = int(trouve.group(2))
-    if numero == 0:
+    lettres, chiffres = trouve.group(1).upper(), trouve.group(2)
+    numero = int(chiffres)
+    if not 1 <= numero <= NUMERO_MAXIMAL:
         return None
-    proposition = formater_reference(trouve.group(1).upper(), numero)
+    if len(chiffres) in (2, 3):
+        proposition = f"{lettres}{chiffres}"
+    else:
+        # 1 chiffre, ou zéros en trop devant (« PRO0012 ») : forme sur 3 chiffres.
+        proposition = formater_reference(lettres, numero)
     return proposition if proposition != texte.strip() else None
 
 
-def _cle_reference(reference) -> str:
-    """Forme de comparaison de deux références (« pro012 » = « PRO012 »)."""
-    return str(reference or "").strip().casefold()
+def cle_reference(reference) -> str:
+    """Forme de comparaison de deux références (D64).
+
+    Référence au format (majuscules ignorées) : préfixe et numéro sur 3
+    chiffres, en minuscules (« PRO12 », « pro012 » → « pro012 ») : PRO12 et
+    PRO012 sont le **même** document. Autre texte : tel quel, sans espaces
+    autour, en minuscules.
+    """
+    texte = str(reference or "").strip()
+    analyse = analyser_reference(texte.upper())
+    if analyse is not None:
+        return formater_reference(*analyse).casefold()
+    return texte.casefold()
 
 
 def _texte_simple(valeur) -> str:
@@ -237,6 +283,17 @@ class Fiche:
                         lors de la lecture ; avec ``taille``, permet de
                         savoir sans le relire si le fichier a changé.
         probleme      : message si le document n'a pas pu être lu ("" sinon).
+        nature        : "" pour un document MOGen (``.mogen``) ; "existant"
+                        pour un document existant hors MOGen, représenté par
+                        son fichier épouvantail (``.mogenref``, D65, module
+                        ``existants``) : ``revision`` est alors l'indice saisi
+                        à la main, ``type_document``, ``date`` et ``pack``
+                        restent vides.
+        avertissement : remarque qui n'empêche pas d'utiliser la fiche (""
+                        sinon) ; aujourd'hui « fichier d'origine introuvable »
+                        pour un épouvantail. Contrairement à ``probleme``, la
+                        fiche compte toujours pour les doublons et les
+                        références.
     """
 
     chemin: str
@@ -249,6 +306,13 @@ class Fiche:
     taille: int = 0
     modifie_ns: int = 0
     probleme: str = ""
+    nature: str = ""
+    avertissement: str = ""
+
+    @property
+    def est_existant(self) -> bool:
+        """Vrai pour un document existant hors MOGen (épouvantail, D65)."""
+        return self.nature == "existant"
 
     @classmethod
     def depuis_json(cls, donnees: dict) -> "Fiche | None":
@@ -292,8 +356,17 @@ def fiche_du_document(chemin_relatif: str, document, fichier: Path) -> Fiche:
     )
 
 
-def lire_fiche(fichier: Path, chemin_relatif: str) -> Fiche:
+def lire_fiche(fichier: Path, chemin_relatif: str, dossier: Path | None = None) -> Fiche:
     """Lit les métadonnées d'un ``.mogen`` (sans l'extraire) et en fait une fiche.
+
+    Un épouvantail (``.mogenref``, D65) est lu par ``existants.fiche_existant``.
+
+    Paramètres :
+        fichier        : fichier à lire.
+        chemin_relatif : son chemin dans la bibliothèque.
+        dossier        : dossier de la bibliothèque (chemins relatifs des
+                         fichiers d'origine d'un épouvantail) ; ``None`` =
+                         déduit de ``fichier`` et ``chemin_relatif``.
 
     Un document illisible donne une fiche avec ``probleme`` renseigné, et
     jamais d'exception : un seul fichier abîmé ne doit pas empêcher de
@@ -307,6 +380,11 @@ def lire_fiche(fichier: Path, chemin_relatif: str) -> Fiche:
     from .lecteur import lire_texte  # import local : ruamel.yaml seulement ici
 
     fichier = Path(fichier)
+    if fichier.suffix.lower() == EXTENSION_EXISTANT:
+        from . import existants  # import local : existants dépend de ce module
+        if dossier is None:
+            dossier = fichier.parents[len(chemin_relatif.split("/")) - 1]
+        return existants.fiche_existant(fichier, chemin_relatif, Path(dossier))
     try:
         octets = archive.lire_document_archive(fichier)
         document = lire_texte(octets.decode("utf-8-sig"), fichier.name).document
@@ -317,8 +395,27 @@ def lire_fiche(fichier: Path, chemin_relatif: str) -> Fiche:
     except UnicodeDecodeError:
         etat = fichier.stat()
         return Fiche(chemin=chemin_relatif, taille=etat.st_size, modifie_ns=etat.st_mtime_ns,
-                     probleme="document.yaml n'est pas encodé en UTF-8.")
+                     probleme=_("document.yaml n'est pas encodé en UTF-8."))
     return fiche_du_document(chemin_relatif, document, fichier)
+
+
+def decrire_fiche(fiche: Fiche) -> str:
+    """Fin de phrase qui désigne une fiche dans un message (après « celle »).
+
+    Document MOGen : « de Presses/PRO012_carter.mogen (« Carter ») » ;
+    document existant (D65) : « du document existant « Carter » (hors MOGen,
+    fiche Documents existants/PRO012.mogenref) ».
+    """
+    # Quatre fins de phrase entières (avec ou sans titre), D72 ; les
+    # traducteurs les adaptent à la phrase « … est déjà celle {document} ».
+    if fiche.est_existant:
+        if fiche.titre:
+            return _("du document existant « {titre} » (hors MOGen, fiche {chemin})").format(
+                titre=fiche.titre, chemin=fiche.chemin)
+        return _("du document existant (hors MOGen, fiche {chemin})").format(chemin=fiche.chemin)
+    if fiche.titre:
+        return _("de {chemin} (« {titre} »)").format(chemin=fiche.chemin, titre=fiche.titre)
+    return _("de {chemin}").format(chemin=fiche.chemin)
 
 
 # ---------------------------------------------------------------------------
@@ -345,17 +442,22 @@ class RapportActualisation:
 
     def resume(self) -> str:
         """Phrase de bilan : « 12 documents (2 ajoutés, 1 retiré, 1 illisible). »"""
-        def nombre(n: int, mot: str, variable: bool = True) -> str:
-            return f"{n} {mot}{'s' if n > 1 and variable else ''}"
-
-        details = [nombre(n, mot, variable) for n, mot, variable in (
-            (len(self.ajoutes), "ajouté", True),
-            (len(self.mis_a_jour), "mis à jour", False),  # invariable
-            (len(self.retires), "retiré", True),
-            (len(self.illisibles), "illisible", True),
-        ) if n]
-        texte = nombre(self.nombre, "document")
-        return f"{texte} ({', '.join(details)})." if details else f"{texte}, index à jour."
+        # Comptes entiers au pluriel géré par ngettext (D72), nombre en {n}.
+        comptes = (
+            (len(self.ajoutes), ngettext("{n} ajouté", "{n} ajoutés", len(self.ajoutes))),
+            (len(self.mis_a_jour), ngettext("{n} mis à jour", "{n} mis à jour",
+                                            len(self.mis_a_jour))),
+            (len(self.retires), ngettext("{n} retiré", "{n} retirés", len(self.retires))),
+            (len(self.illisibles), ngettext("{n} illisible", "{n} illisibles",
+                                            len(self.illisibles))),
+        )
+        details = [texte.format(n=n) for n, texte in comptes if n]
+        texte = ngettext("{n} document", "{n} documents", self.nombre).format(n=self.nombre)
+        if details:
+            # Traducteurs : bilan d'actualisation, « 12 documents (2 ajoutés, 1 retiré) ».
+            return _("{documents} ({details}).").format(documents=texte,
+                                                       details=_(", ").join(details))
+        return _("{documents}, index à jour.").format(documents=texte)
 
 
 # ---------------------------------------------------------------------------
@@ -405,6 +507,11 @@ class Bibliotheque:
         options          : ``OptionsBibliotheque`` lues (défauts si absent).
         probleme_options : message si les options n'ont pas pu être lues
                    (valeurs par défaut utilisées), sinon ``None``.
+        dossiers_existants : dossiers des documents existants hors MOGen à
+                   importer (D65, ``mogen.toml`` ; réglés par l'appelant,
+                   vide par défaut). Réglage du poste, pas de la bibliothèque :
+                   un lecteur réseau peut porter une lettre différente selon
+                   le poste.
     """
 
     def __init__(self, dossier: Path) -> None:
@@ -419,6 +526,7 @@ class Bibliotheque:
         self.probleme: str | None = None
         self.options = OptionsBibliotheque()
         self.probleme_options: str | None = None
+        self.dossiers_existants: list[Path] = []
         #: Fiches par clé (``_cle`` du chemin relatif).
         self._fiches: dict[str, Fiche] = {}
         self.charger()
@@ -449,20 +557,22 @@ class Bibliotheque:
         self._fiches = {}
         self.probleme = None
         if not self.dossier.is_dir():
-            self.probleme = f"dossier de la bibliothèque introuvable : {self.dossier}"
+            self.probleme = _("dossier de la bibliothèque introuvable : {dossier}").format(
+                                dossier=self.dossier)
             return
         try:
             donnees = json.loads(self.index.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return
         except (OSError, ValueError) as erreur:
-            self.probleme = (f"index illisible ({NOM_INDEX} : {erreur}) ; "
-                             "« Actualiser » le reconstruit.")
+            self.probleme = _("index illisible ({index} : {erreur}) ; « Actualiser » le "
+                               "reconstruit.").format(index=NOM_INDEX, erreur=erreur)
             return
         version = donnees.get("format") if isinstance(donnees, dict) else None
         if not isinstance(version, int) or version > FORMAT_INDEX:
-            self.probleme = (f"index d'un format inconnu ({NOM_INDEX}, format {version}) ; "
-                             "« Actualiser » le reconstruit.")
+            self.probleme = _("index d'un format inconnu ({index}, format {version}) ; « "
+                               "Actualiser » le reconstruit.").format(
+                                 index=NOM_INDEX, version=version)
             return
         for entree in donnees.get("documents", []) or []:
             fiche = Fiche.depuis_json(entree)
@@ -484,14 +594,16 @@ class Bibliotheque:
         except FileNotFoundError:
             return
         except (OSError, ValueError) as erreur:
-            self.probleme_options = (f"options de la bibliothèque illisibles ({NOM_OPTIONS} : "
-                                     f"{erreur}) ; numérotation automatique désactivée.")
+            self.probleme_options = _("options de la bibliothèque illisibles ({fichier} : "
+                                       "{erreur}) ; numérotation automatique désactivée.").format(
+                                         fichier=NOM_OPTIONS, erreur=erreur)
             return
         version = donnees.get("format") if isinstance(donnees, dict) else None
         if not isinstance(version, int) or version > FORMAT_OPTIONS:
-            self.probleme_options = (f"options de la bibliothèque d'un format inconnu "
-                                     f"({NOM_OPTIONS}, format {version}) ; numérotation "
-                                     "automatique désactivée.")
+            self.probleme_options = _("options de la bibliothèque d'un format inconnu "
+                                       "({fichier}, format {version}) ; numérotation "
+                                       "automatique désactivée.").format(
+                                         fichier=NOM_OPTIONS, version=version)
             return
         self.options = OptionsBibliotheque.depuis_json(donnees)
 
@@ -627,7 +739,7 @@ class Bibliotheque:
             return None
         fichier = Path(fichier)
         fiche = (fiche_du_document(relatif, document, fichier) if document is not None
-                 else lire_fiche(fichier, relatif))
+                 else lire_fiche(fichier, relatif, self.dossier))
         # Relu juste avant d'écrire : une autre fenêtre de MOGen a pu ajouter
         # des fiches depuis notre lecture.
         self.charger()
@@ -640,6 +752,36 @@ class Bibliotheque:
         self._fiches[self._cle(relatif)] = fiche
         self._ecrire()
         return fiche
+
+    def relire(self, fichiers: list[Path]) -> None:
+        """Relit les fiches de plusieurs fichiers de la bibliothèque, **une seule
+        écriture** de l'index (import des documents existants, D65).
+
+        Les fichiers hors de la bibliothèque sont ignorés ; un fichier disparu
+        perd sa fiche.
+
+        Exceptions :
+            OSError : index impossible à écrire.
+        """
+        self.charger()
+        if self.probleme is not None and self.dossier.is_dir():
+            return  # index illisible : pas écrasé sans « Actualiser »
+        change = False
+        for fichier in fichiers:
+            relatif = self.chemin_relatif(fichier)
+            if relatif is None:
+                continue
+            cle = self._cle(relatif)
+            try:
+                fiche = lire_fiche(Path(fichier), relatif, self.dossier)
+            except OSError:
+                change |= self._fiches.pop(cle, None) is not None
+                continue
+            if self._fiches.get(cle) != fiche:
+                self._fiches[cle] = fiche
+                change = True
+        if change:
+            self._ecrire()
 
     def retirer(self, fichier: Path) -> bool:
         """Retire la fiche d'un fichier ; vrai si elle existait.
@@ -659,8 +801,9 @@ class Bibliotheque:
     def actualiser(self) -> RapportActualisation:
         """Reparcourt le dossier et remet l'index en accord avec lui.
 
-        - un ``.mogen`` absent de l'index est lu et ajouté ;
-        - un ``.mogen`` dont la taille ou la date a changé est relu ;
+        - un ``.mogen`` (ou un épouvantail ``.mogenref``, D65) absent de
+          l'index est lu et ajouté ;
+        - un fichier dont la taille ou la date a changé est relu ;
         - une fiche dont le fichier a disparu est retirée.
         Les fichiers temporaires de MOGen (« .nom.mogen.xxx.tmp ») ne sont
         pas des ``.mogen`` et sont ignorés, comme les fichiers cachés
@@ -674,13 +817,16 @@ class Bibliotheque:
             OSError             : index impossible à écrire.
         """
         if not self.dossier.is_dir():
-            raise ErreurConfiguration(f"dossier de la bibliothèque introuvable : {self.dossier} "
-                                      "(voir [bibliotheque] dans mogen.toml).")
+            raise ErreurConfiguration(_("dossier de la bibliothèque introuvable : {dossier} "
+                                        "(voir [bibliotheque] dans mogen.toml).").format(
+                                          dossier=self.dossier))
         self.charger()
         anciennes = {} if self.probleme else dict(self._fiches)
         rapport = RapportActualisation()
         nouvelles: dict[str, Fiche] = {}
-        for fichier in sorted(self.dossier.rglob(f"*{archive.EXTENSION}")):
+        trouves = (list(self.dossier.rglob(f"*{archive.EXTENSION}"))
+                   + list(self.dossier.rglob(f"*{EXTENSION_EXISTANT}")))
+        for fichier in sorted(trouves):
             if not fichier.is_file() or fichier.name.startswith("."):
                 continue
             relatif = self.chemin_relatif(fichier)
@@ -695,7 +841,7 @@ class Bibliotheque:
                     fiche = ancienne
                     fiche.chemin = relatif  # casse éventuellement changée
                 else:
-                    fiche = lire_fiche(fichier, relatif)
+                    fiche = lire_fiche(fichier, relatif, self.dossier)
                     (rapport.ajoutes if ancienne is None else rapport.mis_a_jour).append(relatif)
             except OSError:
                 continue  # fichier disparu pendant le parcours
@@ -715,7 +861,9 @@ class Bibliotheque:
 
         Paramètres :
             reference : référence cherchée (comparée sans tenir compte des
-                        majuscules ; vide : aucune recherche).
+                        majuscules ni des zéros devant le numéro : PRO12 =
+                        PRO012, D64 ; vide : aucune recherche). Les documents
+                        existants hors MOGen (épouvantails, D65) comptent.
             sauf      : fichier du document lui-même, écarté de la recherche.
 
         Retour :
@@ -727,13 +875,13 @@ class Bibliotheque:
         L'index n'est pas relu : appeler ``charger`` avant si besoin
         (``reference_en_double`` le fait).
         """
-        cle_reference = _cle_reference(reference)
-        if not cle_reference:
+        cle_cherchee = cle_reference(reference)
+        if not cle_cherchee:
             return None
         relatif = self.chemin_relatif(sauf) if sauf is not None else None
         cle_sauf = self._cle(relatif) if relatif is not None else None
         for fiche in self.fiches():
-            if fiche.probleme or _cle_reference(fiche.reference) != cle_reference:
+            if fiche.probleme or cle_reference(fiche.reference) != cle_cherchee:
                 continue
             if cle_sauf is not None and self._cle(fiche.chemin) == cle_sauf:
                 continue
@@ -782,18 +930,23 @@ class Bibliotheque:
         position = Position(Path(fichier).name, lue.ligne, lue.colonne)
         cible = Cible(("metadonnees",))
         if analyser_reference(reference) is None:
-            message = (f"la référence « {reference} » ne suit pas le format de la "
-                       f"bibliothèque : {TEXTE_FORMAT_REFERENCE}.")
+            # Deux phrases entières, avec ou sans proposition (D72).
             proposition = proposer_reference(reference)
-            if proposition is not None:
-                message = message[:-1] + f" ; proposition : {proposition}."
+            if proposition is None:
+                message = _("la référence « {reference} » ne suit pas le format de la "
+                            "bibliothèque : {format}.")
+            else:
+                message = _("la référence « {reference} » ne suit pas le format de la "
+                            "bibliothèque : {format} ; proposition : {proposition}.")
+            message = message.format(reference=reference, format=_(TEXTE_FORMAT_REFERENCE),
+                                     proposition=proposition)
             diagnostics.avertissement(message, position, cible)
         autre = self.document_portant(reference, sauf=fichier)
         if autre is not None:
             diagnostics.erreur(
-                f"la référence « {reference} » est déjà celle de {autre.chemin}"
-                f"{f' (« {autre.titre} »)' if autre.titre else ''} ; "
-                "l'enregistrement sera refusé.", position, cible)
+                _("la référence « {reference} » est déjà celle {document} ; "
+                  "l'enregistrement sera refusé.").format(
+                    reference=reference, document=decrire_fiche(autre)), position, cible)
         return diagnostics
 
     def controler_references_documents(self, document, fichier: Path | None) -> Diagnostics:
@@ -830,9 +983,9 @@ class Bibliotheque:
                     deja_signalees.add(cite.casefold())
                     lue = reference.position
                     diagnostics.avertissement(
-                        f"document cité « {cite} » introuvable dans la bibliothèque "
-                        "(référence inconnue, ou document pas encore rangé ; « Actualiser » "
-                        "relit le dossier).",
+                        _("document cité « {cite} » introuvable dans la bibliothèque (référence "
+                          "inconnue, ou document pas encore rangé ; « Actualiser » relit le "
+                          "dossier).").format(cite=cite),
                         Position(nom or lue.fichier, lue.ligne, lue.colonne),
                         Cible(cle, indice_bloc))
         return diagnostics
@@ -855,15 +1008,27 @@ class Bibliotheque:
         """Référence que recevrait un nouveau document de ce préfixe (rien n'est écrit).
 
         Numéro = 1 + le plus grand du compteur du préfixe et des numéros de
-        l'index pour ce préfixe. ``None`` si ``prefixe`` n'est pas un préfixe
-        valide (1 à 9 lettres majuscules).
+        l'index pour ce préfixe, écrit sur 3 chiffres. ``None`` si ``prefixe``
+        n'est pas un préfixe valide (2 à 4 lettres majuscules), ou si les
+        numéros de ce préfixe sont épuisés (999 atteint, voir
+        ``numeros_epuises``).
         """
         if not prefixe_valide(prefixe):
             return None
         prefixe = prefixe.strip()
         numero = max(self.options.compteurs.get(prefixe, 0),
                      self.plus_hauts_numeros().get(prefixe, 0)) + 1
+        if numero > NUMERO_MAXIMAL:
+            # Numéros épuisés pour ce préfixe (format à 3 chiffres au plus, D64).
+            return None
         return formater_reference(prefixe, numero)
+
+    def numeros_epuises(self, prefixe: str) -> bool:
+        """Vrai si un préfixe valide n'a plus de numéro libre (999 déjà atteint, D64).
+
+        Sert à l'éditeur pour expliquer pourquoi aucun numéro n'est attribué.
+        """
+        return prefixe_valide(prefixe) and self.prochaine_reference(prefixe) is None
 
     def noter_reference(self, reference: str) -> None:
         """Retient qu'un document vient d'être créé avec cette référence (compteur du préfixe).
@@ -906,8 +1071,8 @@ class Bibliotheque:
             compteurs = self.plus_hauts_numeros()
         else:
             if not self.dossier.is_dir():
-                raise ErreurConfiguration(f"dossier de la bibliothèque introuvable : "
-                                          f"{self.dossier}.")
+                raise ErreurConfiguration(_("dossier de la bibliothèque introuvable : {dossier}.").format(
+                                              dossier=self.dossier))
             compteurs = dict(self.options.compteurs)
         self.options = OptionsBibliotheque(numerotation_automatique=active, compteurs=compteurs)
         self._ecrire_options()

@@ -681,3 +681,72 @@
   variable dans une fonction de traduction). Série complète ici : **851
   tests passés**. Contrôle visuel : onglet Apparence des Préférences en
   français et en anglais.
+- **2026-11-09** — **Version 1.6.1**, tests seulement (aucun changement du
+  logiciel). Série lancée par l'auteur sous Windows sur la 1.6.0 : 851 tests,
+  **1 erreur et 1 échec**. (1) `test_traductions.test_langues_disponibles_
+  d_apres_les_dossiers` créait les dossiers « en » puis « EN » : sous
+  Windows, les noms de dossier ignorent la casse (« EN » existait déjà) ;
+  « ES » remplace « EN » (un code en majuscules reste refusé). (2)
+  `test_existants.test_fichier_livre_valide` exigeait la ligne
+  `# dossiers_existants = ` **en commentaire** dans le `mogen.toml` du poste,
+  or l'auteur l'a activée : le test accepte désormais la ligne en commentaire ou
+  active (règle des tests : aucun ne dépend des réglages du poste ; défaut
+  présent depuis la 1.1.0, révélé par le premier réglage réel). Vérifié ici
+  avec la ligne active et en commentaire. Série complète ici : **851 tests
+  passés**.
+- **2026-11-09** — **Changement de langue, partie 2 : interface traduite**
+  (D72), **version 1.7.0**. Tous les textes de `mogen/gui` marqués pour la
+  traduction et traduits en anglais : **595 textes d'interface**
+  (549 distincts, `interface.ts`, 33 contextes) et **14 textes du cœur** affichés par
+  l'interface (`mogen.po`). Méthode : inventaire des textes candidats (environ
+  1 050, dont feuilles de style, raccourcis et noms internes écartés à la
+  relecture), transformation du code par un outil qui garde la mise en forme
+  (libcst, non livré : `self.tr` dans les classes Qt,
+  `QCoreApplication.translate` ailleurs, f-strings changées en textes à
+  champs nommés + `.format`, textes longs coupés sur plusieurs lignes), puis
+  reprises à la main : constantes de module et de classe
+  (`QT_TRANSLATE_NOOP` + traduction à l'affichage : colonnes de la
+  bibliothèque et de l'historique, libellés des métadonnées, dispositions et
+  filtres de fichiers, outils et aides de la retouche et du schéma, thèmes,
+  explications des moteurs PDF), valeurs par défaut d'arguments
+  (`libelle_reference(element=None)`, `PanneauFigures.ajouter(libelle=None)`,
+  `_proposer_ouverture(titre=None)`), proportions de la retouche passées aux
+  données de ligne (le texte affiché servait de clé), pluriels en deux textes
+  (introduction, documents trouvés), noms de champs rendus parlants pour le
+  traducteur (`{fichier}`, `{niveau}`, `{elements}`… au lieu de `{name}`,
+  `{lower}`, `{nombre2}`), lettres des boutons G / I / S traduites en
+  B / I / U ; deux morceaux de phrase restés hors traduction (« du {date} »
+  des cartes de l'accueil, « le {date} » de la question de révision
+  diffusée) intégrés à leur phrase. `gui/localisation.py` (sans Qt) traduit par gettext ;
+  l'extraction gettext de `outils/traductions.py` lit donc tout le package.
+  Cœur touché pour l'interface : `diffusion.ETATS_REVISION` (`N_`, nouvelle
+  `libelle_etat`), `conversion_pdf.NOMS_MOTEURS` (`N_`). Nouvelles fonctions :
+  `onglet_document.texte_doublon_existant` (remplace l'import de la
+  constante dans `fenetre_principale`), `panneau_bibliotheque.libelle_etat`
+  (remplace `ETATS_AFFICHES`), `_traduire` de `panneaux` et
+  `dialogue_preferences`. **Contrôle** : relevé automatique, fenêtre ouverte
+  en anglais sur EXP001 et chaque élément de l'arbre parcouru : ne restent en
+  français que les textes venant du pack (« Étape », titres de sections,
+  types de blocs) et le contenu du document ; captures de l'accueil, d'une
+  étape avec figures et des Préférences. **Tests** : `test_traductions.py`
+  (+3, `TestEditeurEnAnglais` : menus, boutons B / I / U, Préférences et nom
+  du moteur) ; aucun autre test modifié (les tests restent en français).
+  Série complète ici : **854 tests passés**.
+- **2026-11-09** — **1.8.0 : changement de langue, partie 3 — cœur traduit**
+  (D72). Tous les textes du cœur marqués `_` / `ngettext` / `N_` (lecteur,
+  validateur, balisage, pack, rendu Word, configuration, archive,
+  bibliothèque, documents existants, conversion PDF, diffusion, images,
+  erreurs, ligne de commande et son aide) et traduits en anglais : 443 textes
+  du cœur. Pluriels par `ngettext` (plus de « (s) ») ; phrases entières à la
+  place des mots insérés (visas, auteur / objet, date de diffusion,
+  proposition de référence, désignation d'une fiche, ligne / colonne) ;
+  séparateur des diagnostics traduit (« fichier:34: » en anglais) ; « ou » et
+  « ; » des listes traduits ; champs nommés pour le traducteur. Variables
+  jetables `_` renommées (`pack`, `images`, `archive`, `rendu_docx`). Deux
+  messages français changent : « 1 ligne vide dans une liste : elle est
+  ignorée… » (avant « 1 ligne(s) vide(s)… ») et « … ne prévoit que 1 niveau. »
+  (tests ajustés). Nouveau test `TestCoeurEnAnglais` : l'exemple vitrine
+  vérifié par la ligne de commande en anglais, puis retour au français.
+  Vérifié à la main : `mogen verifier` et `mogen --help` en anglais, volet
+  des diagnostics de l'éditeur en anglais. Changement de langue terminé.
+  856 tests passés ici.

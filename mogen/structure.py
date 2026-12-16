@@ -27,6 +27,15 @@ Valeurs par défaut (décisions D22 à D24, ARCHITECTURE.md)
 - Types de blocs : explication, remarque, attention, danger.
 - Sections : materiel, outillage, epi, prerequis — toutes facultatives.
 - Format de révision : lettres (A, B, C…), au choix du pack.
+
+Types de document (D57)
+-----------------------
+Un pack peut décrire plusieurs types de document (mode opératoire,
+procédure, plan de contrôle…), un fichier ``structure*.yaml`` complet par
+type ; chacun donne une ``Structure``. ``libelle`` (« Procédure ») et
+``nom_element`` (« Tâche ») sont les noms affichés du type et de l'élément
+de la partie opératoire ; le modèle interne garde « étape » partout
+(``modele.Etape``, clé ``etapes:`` du fichier) : seul l'affichage change.
 """
 
 from __future__ import annotations
@@ -34,6 +43,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum
+
+from .traduction import _
 
 
 # ---------------------------------------------------------------------------
@@ -56,8 +67,8 @@ class FormatRevision(Enum):
     def description(self) -> str:
         """Description pour les messages (« lettres majuscules : A, B, C… »)."""
         if self is FormatRevision.LETTRES:
-            return "lettres majuscules (A, B, C…)"
-        return "chiffres (01, 02, 03…)"
+            return _("lettres majuscules (A, B, C…)")
+        return _("chiffres (01, 02, 03…)")
 
     def est_valide(self, indice: str) -> bool:
         """Indique si un indice respecte ce format."""
@@ -96,11 +107,15 @@ class DefinitionSection:
         identifiant  : identifiant utilisé dans le fichier source (« epi »).
         titre_defaut : titre affiché quand la section n'en donne pas.
         obligatoire  : la section doit-elle figurer dans chaque document ?
+        references   : section des **documents de référence** (D67) : l'éditeur
+                       y propose le bouton qui insère ou met à jour la liste
+                       de tous les documents cités par ``[[doc:…]]``.
     """
 
     identifiant: str
     titre_defaut: str
     obligatoire: bool = False
+    references: bool = False
 
 
 @dataclass(frozen=True)
@@ -138,6 +153,12 @@ class Structure:
                                   hors d'un groupe du niveau le plus bas ?
         numerotation            : « continue » (1, 2, 3…) ou « par_niveau »
                                   (1.1, 1.2, 2.1…), voir ``modele.Document.numeros``.
+        libelle                 : nom du type tel qu'affiché (éditeur, champ
+                                  ``{{ libelle_type }}`` du modèle Word),
+                                  ex. « Procédure » (D57).
+        nom_element             : nom d'un élément de la partie opératoire
+                                  (« Étape », « Tâche », « Contrôle »), avec
+                                  sa majuscule ; affiché dans l'éditeur (D57).
     """
 
     nom: str
@@ -149,6 +170,25 @@ class Structure:
     niveaux: tuple[DefinitionNiveau, ...] = ()
     etapes_hors_groupe: bool = True
     numerotation: str = "continue"
+    # Valeurs par défaut = le seul type qui existait avant D57 : un pack ou
+    # un test qui ne les donne pas garde l'affichage d'avant.
+    libelle: str = "Mode opératoire"
+    nom_element: str = "Étape"
+
+    @property
+    def element_pluriel(self) -> str:
+        """Nom des éléments au pluriel (« Tâches », « Contrôles ») : un « s »
+        ajouté, sauf après s, x ou z (règle simple, suffisante pour les noms
+        d'éléments de procédures, D62)."""
+        nom = self.nom_element
+        return nom if nom[-1:].lower() in ("s", "x", "z") else nom + "s"
+
+    @property
+    def element_minuscule(self) -> str:
+        """Nom de l'élément commençant par une minuscule (« tâche ») : pastilles
+        de référence, format de référence par défaut (D62)."""
+        nom = self.nom_element
+        return nom[:1].lower() + nom[1:]
 
     def nom_niveau(self, niveau: int) -> str:
         """Nom d'un niveau de groupe (« Chapitre »), ou « Groupe » s'il n'est pas prévu."""
@@ -180,6 +220,8 @@ STRUCTURE_PAR_DEFAUT = Structure(
         DefinitionSection("outillage", "Outillage"),
         DefinitionSection("epi", "Équipements de protection individuelle"),
         DefinitionSection("prerequis", "Prérequis"),
+        # Section des documents de référence (D67) : bouton de la liste.
+        DefinitionSection("documents-reference", "Documents de référence", references=True),
     ),
     format_revision=FormatRevision.LETTRES,
 )

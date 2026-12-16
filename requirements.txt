@@ -4,8 +4,7 @@
 # installer_dependances.bat. Pas de droits administrateur necessaires.
 #
 # Regle du projet : on n'ajoute une bibliotheque que lorsque le module qui en
-# a besoin est ecrit. Prevue ensuite (voir ARCHITECTURE.md, section 9) :
-# pywin32 (conversion PDF par Word).
+# a besoin est ecrit (voir ARCHITECTURE.md, section 9).
 
 # Lecture / reecriture du fichier source YAML avec numeros de ligne et
 # conservation des commentaires (decision D13). Utilise par lecteur.py.
@@ -22,3 +21,15 @@ PySide6-Essentials>=6.8
 # Bibliotheques sans installeur systeme ; lxml fournit ses paquets Windows.
 python-docx>=1.1
 docxtpl>=0.18
+
+# Images des figures (images.py, D59) : rotation, recadrage et reduction des
+# photos au moment de generer le Word. Paquet Windows tout pret (pas de
+# compilation), installe sans droits administrateur.
+Pillow>=10.0
+
+# Traductions du coeur (D72) : OUTIL seulement (outils/traductions.py,
+# lance par traductions.bat) pour extraire les textes, tenir a jour
+# mogen.po et le compiler en mogen.mo. MOGen lui-meme lit les .mo avec
+# gettext (bibliotheque standard) et n'a pas besoin de Babel pour
+# fonctionner. Pur Python, sans droits administrateur.
+Babel>=2.12

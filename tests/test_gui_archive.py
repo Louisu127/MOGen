@@ -36,7 +36,8 @@ from mogen.gui import fenetre_principale  # noqa: E402
 from mogen.gui.application import fichiers_a_ouvrir  # noqa: E402
 from mogen.gui.fenetre_principale import DialogueNouveauDocument, FenetrePrincipale  # noqa: E402
 
-DOSSIER_EXEMPLES = Path(__file__).resolve().parent.parent / "exemples"
+#: Ancien exemple PRO-012, gardé dans les données des tests (1.4.2).
+DOSSIER_EXEMPLES = Path(__file__).resolve().parent / "donnees" / "exemples"
 EXEMPLE = DOSSIER_EXEMPLES / "PRO-012_demontage-carter.mogen"
 
 APPLICATION = QApplication.instance() or QApplication([])
@@ -95,7 +96,7 @@ class TestOuvertureEnregistrement(BaseGui):
         self.assertFalse(onglet.est_modifie)
         # Le cœur travaille dans le dossier de travail : images comprises.
         self.assertTrue(str(onglet.document.dossier).startswith(str(self.racine)))
-        figure = onglet.document.etapes[1].figure
+        figure = onglet.document.etapes[1].figures[0]
         self.assertTrue(onglet.document.chemin_figure(figure).is_file())
         # Les diagnostics éventuels nomment l'archive.
         for diagnostic in onglet.diagnostics:
@@ -126,7 +127,7 @@ class TestOuvertureEnregistrement(BaseGui):
     def test_image_inutilisee_ecartee_a_l_enregistrement(self) -> None:
         onglet = self.fenetre().ouvrir(self.archive)
         self.assertIn("images/carter.jpg", noms_archive(self.archive))
-        onglet.modifier("Retrait", lambda d: edition.definir_figure(d.etapes[1], None))
+        onglet.modifier("Retrait", lambda d: edition.retirer_figure(d.etapes[1], 0))
         onglet.enregistrer()
         self.assertNotIn("images/carter.jpg", noms_archive(self.archive))
 

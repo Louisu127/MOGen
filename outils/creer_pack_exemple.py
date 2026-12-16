@@ -6,7 +6,9 @@ Rôle du script
 Produire ``packs/exemple/modele.docx``, un modèle neutre qui montre tout ce
 qu'un modèle MOGen doit contenir (ARCHITECTURE §6) :
 
-- page de garde avec cartouche : champs ``{{ titre }}``, ``{{ reference }}``,
+- page de garde avec cartouche : champs ``{{ libelle_type }}`` (nom du type
+  de document, D57 : « Mode opératoire », « Procédure » ; écrit en capitales
+  par la mise en forme du paragraphe), ``{{ titre }}``, ``{{ reference }}``,
   ``{{ revision }}``, ``{{ date }}``, ``{{ auteur }}``, ``{{ verificateur }}``,
   ``{{ approbateur }}`` ;
 - historique des révisions : tableau dont une ligne est répétée pour chaque
@@ -15,12 +17,13 @@ qu'un modèle MOGen doit contenir (ARCHITECTURE §6) :
 - en-tête et pied de page (référence, révision, « Page X / Y ») ;
 - le repère ``{{ corps }}``, seul dans son paragraphe : MOGen y insère les
   sections et les étapes ;
-- les styles attendus par ``structure.yaml`` : MOGen Explication, MOGen
-  Remarque, MOGen Attention, MOGen Danger, MOGen Figure, Titre 1, Titre 2,
-  Légende, et le style de **caractère** MOGen Référence (références à un
+- les styles attendus par ``structure.yaml`` et ``structure-procedure.yaml`` :
+  MOGen Explication, MOGen Remarque, MOGen Attention, MOGen Danger, MOGen
+  Figure, Titre 1, Titre 2 (chapitres), Titre 3 (étapes et tâches), Légende, et le style de **caractère** MOGen Référence (références à un
   autre document, D50).
 
-Ce modèle sert aussi aux tests. Le modèle d'une entreprise se prépare de la
+Les tests utilisent leur propre copie figée de ce modèle
+(``tests/donnees/packs/exemple``, 1.4.2). Le modèle d'une entreprise se prépare de la
 même façon, **dans Word**, sans programmation : ce script n'est qu'un moyen
 reproductible de fabriquer l'exemple.
 
@@ -125,7 +128,10 @@ def creer_styles(document) -> None:
     normal.font.size = Pt(10.5)
     normal.paragraph_format.space_after = Pt(6)
 
-    for nom, taille, avant in (("Heading 1", 15, 18), ("Heading 2", 12.5, 12)):
+    # Titre 1 : sections et partie opératoire ; Titre 2 : chapitres ;
+    # Titre 3 : étapes (ou tâches), sous les chapitres (D37).
+    for nom, taille, avant in (("Heading 1", 15, 18), ("Heading 2", 12.5, 12),
+                               ("Heading 3", 11.5, 10)):
         titre = styles[nom]
         titre.font.name = "Calibri"
         titre.font.size = Pt(taille)
@@ -239,9 +245,13 @@ def creer_modele(chemin: Path) -> None:
     # --- page de garde ------------------------------------------------------------
     for _ in range(5):
         document.add_paragraph()
-    type_doc = document.add_paragraph("MODE OPÉRATOIRE")
+    # Type du document (D57) : un même modèle sert à plusieurs types ; le
+    # champ donne « Mode opératoire » ou « Procédure », mis en capitales par la
+    # police (le texte reste celui du pack).
+    type_doc = document.add_paragraph("{{ libelle_type }}")
     type_doc.alignment = WD_ALIGN_PARAGRAPH.CENTER
     type_doc.runs[0].font.size = Pt(12)
+    type_doc.runs[0].font.all_caps = True
     type_doc.runs[0].font.color.rgb = GRIS
     titre = document.add_paragraph("{{ titre }}")
     titre.alignment = WD_ALIGN_PARAGRAPH.CENTER

@@ -11,6 +11,10 @@ import textwrap
 import unittest
 import zipfile
 from pathlib import Path
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
 
 from mogen.config import charger_configuration
 from mogen.erreurs import ErreurConfiguration
@@ -34,7 +38,7 @@ if RUAMEL:
         remplir_format,
     )
 
-PACK_EXEMPLE = Path(__file__).resolve().parent.parent / "packs" / "exemple"
+PACK_EXEMPLE = DOSSIER_PACKS_TEST / "exemple"
 RAISON = "ruamel.yaml absent : lancez installer_dependances.bat"
 
 #: structure.yaml minimal correct, complété par chaque test.
@@ -87,7 +91,8 @@ class TestLectureStructure(unittest.TestCase):
     def test_cle_inconnue_avec_ligne(self):
         self.assertEqual(self.erreurs(MINIMAL + "revison: lettres\n"),
                          [f"7 : clé inconnue « revison » à la racine ; clés possibles : "
-                          "metadonnees, nom, operatoire, rendu, revision, sections, types_blocs."])
+                          "libelle, metadonnees, nom, operatoire, rendu, revision, sections, "
+                      "types_blocs."])
 
     def test_plusieurs_problemes_signales_ensemble(self):
         texte = MINIMAL + textwrap.dedent("""\
@@ -151,7 +156,9 @@ class TestExportImport(unittest.TestCase):
         (source / "~$modele.docx").write_bytes(b"verrou Word")  # ne doit pas partir
         archive = self.racine / "entreprise.zip"
         noms = exporter_pack(source, archive)
-        self.assertEqual(noms, ["modele.docx", "structure.yaml"])
+        # Police des annotations (D60) et sa licence : partent avec le pack.
+        self.assertEqual(noms, ["modele.docx", "polices/DejaVuSans-Bold.ttf",
+                                "polices/LICENCE-DejaVu.txt", "structure.yaml"])
         destination = importer_pack(archive, self.packs)
         self.assertEqual(destination, self.packs / "entreprise")
         self.assertEqual(charger_pack(destination).structure, STRUCTURE_PAR_DEFAUT)
@@ -163,8 +170,10 @@ class TestExportImport(unittest.TestCase):
     def test_archive_avec_son_dossier(self):
         archive = self.racine / "a.zip"
         with zipfile.ZipFile(archive, "w") as zip_sortie:
-            for fichier in PACK_EXEMPLE.iterdir():
-                zip_sortie.write(fichier, f"pack_entreprise/{fichier.name}")
+            for fichier in PACK_EXEMPLE.rglob("*"):  # sous-dossiers compris (polices/)
+                if fichier.is_file():
+                    zip_sortie.write(fichier, "pack_entreprise/"
+                                     + fichier.relative_to(PACK_EXEMPLE).as_posix())
         destination = importer_pack(archive, self.packs, nom="entreprise")
         self.assertTrue((destination / "structure.yaml").is_file())
 
@@ -222,10 +231,16 @@ class TestConfiguration(unittest.TestCase):
             charger_configuration(self.chemin)
         self.assertEqual(next(iter(contexte.exception.diagnostics)).position.ligne, 3)
 
-    def test_fichier_livre(self):
-        """Le mogen.toml livré désigne le pack d'exemple."""
+    def test_fichier_du_poste(self):
+        """Le mogen.toml du poste se lit, et son pack par défaut est installé.
+
+        Le pack par défaut n'est pas forcément « exemple » : l'utilisateur y
+        met le sien (pack de l'entreprise). Sans mogen.toml : « exemple ».
+        """
         config = charger_configuration()
-        self.assertEqual(config.chemin_pack_defaut.resolve(), PACK_EXEMPLE.resolve())
+        self.assertTrue((config.chemin_pack_defaut / "structure.yaml").is_file(),
+                        f"pack par défaut introuvable : {config.chemin_pack_defaut}")
+        self.assertTrue((PACK_EXEMPLE / "structure.yaml").is_file())  # pack livré présent
 
 
 if __name__ == "__main__":

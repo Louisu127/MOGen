@@ -37,6 +37,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable, Iterator
 
+from .traduction import _
+
 
 # ---------------------------------------------------------------------------
 # Position dans un fichier source
@@ -71,10 +73,10 @@ class Position:
             # Sans fichier, « :34 » serait illisible : on écrit « ligne 34 ».
             if self.ligne is None:
                 return ""
-            texte = f"ligne {self.ligne}"
             if self.colonne is not None:
-                texte += f", colonne {self.colonne}"
-            return texte
+                return _("ligne {ligne}, colonne {colonne}").format(ligne=self.ligne,
+                                                                     colonne=self.colonne)
+            return _("ligne {ligne}").format(ligne=self.ligne)
 
         texte = self.fichier
         if self.ligne is not None:
@@ -155,10 +157,16 @@ class Diagnostic:
         Les erreurs ne portent pas de préfixe : c'est le cas courant, et le
         format reste ainsi identique à celui annoncé dans l'architecture.
         """
-        prefixe_gravite = "" if self.est_erreur else "avertissement : "
+        # Le séparateur « : » suit la typographie de la langue (« fichier:34 : »
+        # en français, « fichier:34: » en anglais) : il fait partie du texte
+        # traduit (D72). Rien ne relit ce texte, il est seulement affiché.
+        prefixe_gravite = "" if self.est_erreur else _("avertissement : ")
         position = str(self.position)
         if position:
-            return f"{position} : {prefixe_gravite}{self.message}"
+            # Traducteurs : {position} = « fichier:ligne », {message} = le
+            # diagnostic (précédé de « avertissement : » s'il y a lieu).
+            return _("{position} : {message}").format(position=position,
+                                                      message=prefixe_gravite + self.message)
         return f"{prefixe_gravite}{self.message}"
 
 

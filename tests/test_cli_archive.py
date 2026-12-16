@@ -6,15 +6,13 @@ Vérifie que ``mogen verifier`` et ``mogen generer`` acceptent un fichier
 dans les diagnostics, écrivent le Word **à côté** de l'archive, ne modifient
 jamais l'archive, et acceptent encore un ancien ``.mogen.yaml`` en lecture.
 
-Données : les exemples livrés (``exemples/*.mogen``), copiés dans un
-dossier temporaire. La génération Word utilise le pack de ``mogen.toml``
+Données : les anciens exemples, gardés pour les tests
+(``tests/donnees/exemples/*.mogen``), copiés dans un dossier temporaire. La génération Word utilise le pack de ``mogen.toml``
 (pack « exemple ») ; elle est sautée si python-docx/docxtpl manquent.
 """
 
 from __future__ import annotations
 
-import contextlib
-import io
 import shutil
 import tempfile
 import unittest
@@ -22,7 +20,9 @@ from pathlib import Path
 
 from mogen import archive, cli
 
-DOSSIER_EXEMPLES = Path(__file__).resolve().parent.parent / "exemples"
+#: Anciens exemples PRO-012 / PRO-099, déplacés dans les données des tests à la
+#: refonte des exemples livrés (1.4.2) : les tests en attendent le contenu exact.
+DOSSIER_EXEMPLES = Path(__file__).resolve().parent / "donnees" / "exemples"
 EXEMPLE_CORRECT = DOSSIER_EXEMPLES / "PRO-012_demontage-carter.mogen"
 EXEMPLE_FAUTIF = DOSSIER_EXEMPLES / "PRO-099_avec-erreurs.mogen"
 
@@ -35,11 +35,13 @@ except ImportError:
 
 
 def lancer(*arguments: str) -> tuple[int, str]:
-    """Exécute la ligne de commande ; retourne (code de sortie, texte affiché)."""
-    sortie = io.StringIO()
-    with contextlib.redirect_stdout(sortie):
-        code = cli.main([str(a) for a in arguments])
-    return code, sortie.getvalue()
+    """Exécute la ligne de commande ; retourne (code de sortie, texte affiché).
+
+    Pack « exemple » par défaut, quel que soit le ``mogen.toml`` du poste
+    (``exemples_mogen.lancer_cli``).
+    """
+    from tests.exemples_mogen import lancer_cli
+    return lancer_cli(*arguments)
 
 
 class TestCliArchive(unittest.TestCase):

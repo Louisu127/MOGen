@@ -35,7 +35,11 @@ except ImportError:
     QT = False
 
 DOSSIER_PRINCIPAL = Path(__file__).resolve().parent.parent
-PACK_EXEMPLE = DOSSIER_PRINCIPAL / "packs" / "exemple"
+#: Packs des tests : copie figée du pack « exemple » d'avant la refonte des
+#: exemples (1.4.2). Le pack livré (packs/exemple) peut évoluer pour la
+#: démonstration sans changer ce que les tests attendent.
+DOSSIER_PACKS_TEST = Path(__file__).resolve().parent / "donnees" / "packs"
+PACK_EXEMPLE = DOSSIER_PACKS_TEST / "exemple"
 #: Archive d'exemple ; les tests de l'éditeur en ouvrent une copie (D41).
 from tests.exemples_mogen import ARCHIVE_CORRECTE, ContexteFenetre  # noqa: E402
 G = Style.GRAS
@@ -113,7 +117,7 @@ class TestFichier(unittest.TestCase):
                           for b in e.blocs], ["puces", "numeros", "numeros"])
         avertissements = [d.message for d in valider(document)]
         self.assertEqual(len(avertissements), 1)  # la ligne vide de l'étape 1
-        self.assertIn("1 ligne(s) vide(s)", avertissements[0])
+        self.assertIn("1 ligne vide dans une liste", avertissements[0])
         self.assertEqual(texte_yaml(document, resultat.source), SOURCE)
 
     def test_ajout_et_retrait_de_la_cle(self):

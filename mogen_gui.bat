@@ -8,7 +8,7 @@ rem Usage :
 rem   - double-clic : ouvre l'editeur vide (Fichier > Nouveau ou Ouvrir) ;
 rem   - glisser-deposer un ou plusieurs fichiers .mogen sur ce .bat : un onglet chacun ;
 rem     (un ancien dossier de document y est converti en .mogen apres confirmation)
-rem   - invite de commandes : mogen_gui.bat exemples\PRO-099_avec-erreurs.mogen
+rem   - invite de commandes : mogen_gui.bat exemples\EXP099_vitrine-du-validateur.mogen
 rem
 rem L'interface est lancee avec pythonw.exe (sans fenetre de console). Une
 rem erreur imprevue s'affiche dans une boite de dialogue.

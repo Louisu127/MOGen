@@ -37,9 +37,13 @@ Format lu (ARCHITECTURE.md §5)
     metadonnees:  dictionnaire libre (référence, titre, révision…)
     historique:   liste de {revision, date, auteur, objet}
     sections:     liste de {id, titre, blocs}          (matériel, EPI…)
-    etapes:       liste de {id, titre, blocs, figure}
+    etapes:       liste de {id, titre, blocs, disposition_figures, figures}
     bloc   = {type, texte}
-    figure = {fichier, titre}
+    figure = {fichier, titre, rotation, recadrage, annotations}
+             (rotation, recadrage : D59 ; annotations : D60)
+    annotation = {forme, points, couleur, epaisseur, texte, taille, fond}  (fond : D62)
+    figures = liste de figures (D58) ; l'ancienne forme « figure: » (une
+              seule figure) reste lue, comme une liste d'un élément.
 
 Conventions
 -----------
@@ -63,6 +67,11 @@ from typing import Any, Callable
 from .balisage import analyser
 from .erreurs import Diagnostics, ErreurConfiguration, ErreurSaisie, Position
 from .modele import (
+    COULEUR_ANNOTATION as COULEUR_PAR_DEFAUT,
+    DISPOSITIONS_FIGURES,
+    MOTIF_COULEUR,
+    POINTS_PAR_FORME,
+    Annotation,
     Bloc,
     Document,
     Etape,
@@ -70,22 +79,77 @@ from .modele import (
     Groupe,
     Metadonnees,
     NIVEAUX_MAX,
+    ROTATIONS_FIGURE,
     Revision,
     TYPES_LISTE,
+    BLOCS_GENERES,
+    COULEUR_SCHEMA,
+    ElementSchema,
+    FORMES_SCHEMA,
+    LiaisonSchema,
+    MOTIF_IDENTIFIANT_SCHEMA,
+    Schema,
     Section,
+    TYPE_BLOC_SCHEMA,
     nom_pack_valide,
 )
+from .traduction import _, ngettext
 
 # ruamel.yaml est importé de façon à donner un message clair s'il manque,
 # au lieu d'un ImportError brut au démarrage du programme.
 try:
     from ruamel.yaml import YAML
     from ruamel.yaml.comments import CommentedMap, CommentedSeq
+    from ruamel.yaml.constructor import RoundTripConstructor
+    from ruamel.yaml.representer import RoundTripRepresenter
     from ruamel.yaml.error import MarkedYAMLError, YAMLError
     from ruamel.yaml.scalarstring import LiteralScalarString
     _RUAMEL_DISPONIBLE = True
 except ImportError:  # pragma: no cover - dépend de l'installation
     _RUAMEL_DISPONIBLE = False
+
+
+class DateInexistante(str):
+    """Texte d'une date de forme AAAA-MM-JJ qui n'existe pas (« 2026-13-45 »).
+
+    Lue comme du texte (voir ``_ConstructeurTolerant``) : les contrôles la
+    signalent comme une date illisible. Classe à part pour que l'écrivain la
+    réécrive **telle quelle, sans guillemets** (réécriture fidèle, D26) : un
+    texte ordinaire qui ressemble à une date serait mis entre guillemets.
+    """
+
+
+if _RUAMEL_DISPONIBLE:
+    class _ConstructeurTolerant(RoundTripConstructor):
+        """Constructeur ruamel.yaml qui lit une **date inexistante** comme du texte.
+
+        YAML reconnaît « 2026-13-45 » comme une date (forme AAAA-MM-JJ) et
+        ruamel.yaml lève alors une ``ValueError`` brute (« month must be in
+        1..12 ») qui arrêtait la lecture avec un traceback (défaut corrigé en
+        1.4.2, trouvé en écrivant l'exemple EXP099). Lue comme texte, la
+        valeur est signalée par les contrôles habituels (« date illisible »,
+        avec sa ligne) sans bloquer la lecture du reste du document.
+        """
+
+        def construct_yaml_timestamp(self, node, *arguments, **options):
+            """Date ou horodatage YAML ; texte brut si la date n'existe pas."""
+            try:
+                return super().construct_yaml_timestamp(node, *arguments, **options)
+            except ValueError:
+                return DateInexistante(self.construct_scalar(node))
+
+    _ConstructeurTolerant.add_constructor("tag:yaml.org,2002:timestamp",
+                                          _ConstructeurTolerant.construct_yaml_timestamp)
+
+    def _representer_date_inexistante(representer, valeur):
+        """Réécrit une ``DateInexistante`` comme elle a été lue (sans guillemets) :
+        avec l'étiquette « timestamp », YAML la reconnaît implicitement et
+        l'écrit en style simple."""
+        return representer.represent_scalar("tag:yaml.org,2002:timestamp", str(valeur))
+
+    # Représentation enregistrée sur la classe : l'écrivain (ecrivain.py) crée
+    # son propre objet YAML « rt », qui utilise ce même représentant.
+    RoundTripRepresenter.add_representer(DateInexistante, _representer_date_inexistante)
 
 
 # ---------------------------------------------------------------------------
@@ -100,10 +164,19 @@ CLES_RACINE = ("pack", "options", "metadonnees", "historique", "sections", "intr
 OPTIONS_DOCUMENT = {"titres_etapes_facultatifs": bool}
 CLES_REVISION = ("revision", "date", "auteur", "objet")
 CLES_SECTION = ("id", "titre", "blocs")
-CLES_ETAPE = ("id", "titre", "blocs", "figure")
+# « figure » : ancienne forme (une figure), toujours lue (D58).
+CLES_ETAPE = ("id", "titre", "blocs", "disposition_figures", "figure", "figures")
 CLES_GROUPE = ("groupe", "blocs", "etapes")
-CLES_BLOC = ("type", "liste", "texte")
-CLES_FIGURE = ("fichier", "titre")
+CLES_BLOC = ("type", "liste", "genere", "texte", "schema")
+CLES_FIGURE = ("fichier", "titre", "rotation", "recadrage", "annotations")
+CLES_ANNOTATION = ("forme", "points", "couleur", "epaisseur", "texte", "taille", "fond")
+# Schéma bloc (D68) : contenu de la clé « schema: » d'un bloc.
+CLES_SCHEMA = ("titre", "elements", "liaisons")
+CLES_ELEMENT_SCHEMA = ("id", "forme", "position", "taille", "texte", "couleur", "fond")
+CLES_LIAISON_SCHEMA = ("de", "vers", "couleur")
+#: Taille d'un élément de schéma acceptée par le lecteur (mm) : au-delà,
+#: c'est une faute de saisie (une page A4 fait 210 mm de large).
+TAILLE_MAX_SCHEMA = 1000.0
 
 #: Types de valeurs simples acceptés (texte, nombre, booléen, date).
 _TYPES_SIMPLES = (str, int, float, bool, datetime.date)
@@ -189,15 +262,16 @@ def lire_fichier(chemin: Path | str) -> ResultatLecture:
         octets = chemin.read_bytes()
         texte = octets.decode("utf-8-sig")
     except FileNotFoundError:
-        raise ErreurSaisie(f"fichier introuvable : {chemin}") from None
+        raise ErreurSaisie(_("fichier introuvable : {chemin}").format(chemin=chemin)) from None
     except UnicodeDecodeError as erreur:
         raise ErreurSaisie(
-            "le fichier n'est pas encodé en UTF-8. Réenregistrez-le en UTF-8 "
-            "(dans le Bloc-notes : « Enregistrer sous », codage « UTF-8 »).",
+            _("le fichier n'est pas encodé en UTF-8. Réenregistrez-le en UTF-8 (dans le "
+              "Bloc-notes : « Enregistrer sous », codage « UTF-8 »)."),
             Position(nom, _ligne_de_l_octet(chemin, erreur.start)),
         ) from None
     except OSError as erreur:
-        raise ErreurSaisie(f"lecture impossible de {chemin} : {erreur.strerror}") from None
+        raise ErreurSaisie(_("lecture impossible de {chemin} : {detail}").format(
+                               chemin=chemin, detail=erreur.strerror)) from None
 
     resultat = lire_texte(texte.replace("\r\n", "\n"), nom)
     resultat.document.chemin_source = chemin
@@ -225,8 +299,8 @@ def lire_texte(texte: str, nom_fichier: str | None = None) -> ResultatLecture:
     """
     if not _RUAMEL_DISPONIBLE:
         raise ErreurConfiguration(
-            "la bibliothèque ruamel.yaml n'est pas installée : lancez "
-            "installer_dependances.bat."
+            _("la bibliothèque ruamel.yaml n'est pas installée : lancez "
+              "installer_dependances.bat.")
         )
 
     racine = _charger_yaml(texte, nom_fichier)
@@ -240,6 +314,29 @@ def lire_texte(texte: str, nom_fichier: str | None = None) -> ResultatLecture:
 # Chargement YAML
 # ---------------------------------------------------------------------------
 
+def _complement(groupe: str) -> str:
+    """Complément « de … » d'un groupe nominal, avec la contraction du français.
+
+    « le bloc 2 de l'étape 5 » → « du bloc 2 de l'étape 5 » ; « la figure 1 »
+    → « de la figure 1 » ; « l'étape 3 » → « de l'étape 3 ». Sert aux
+    messages qui emboîtent des contextes (« l'élément 1 du schéma du bloc 2 »,
+    et non « du schéma de le bloc 2 »).
+
+    Langues traduites (D72) : le complément est la traduction de « de
+    {groupe} » (anglais « of {groupe} »), sans contraction ; la contraction
+    ci-dessous ne vaut que pour le français, langue source (texte non traduit).
+    """
+    # Traducteurs : complément d'un groupe nominal (« of {groupe} » en anglais).
+    traduit = _("de {groupe}")
+    if traduit != "de {groupe}":
+        return traduit.format(groupe=groupe)
+    if groupe.startswith("le "):
+        return "du " + groupe[3:]
+    if groupe.startswith("les "):
+        return "des " + groupe[4:]
+    return "de " + groupe
+
+
 def _charger_yaml(texte: str, nom_fichier: str | None) -> Any:
     """Analyse la syntaxe YAML et retourne l'arbre ruamel.yaml.
 
@@ -252,6 +349,9 @@ def _charger_yaml(texte: str, nom_fichier: str | None) -> Any:
                        fichier vide.
     """
     yaml = YAML(typ="rt")
+    # Date inexistante (« 2026-13-45 ») lue comme du texte, pas d'exception
+    # brute (voir _ConstructeurTolerant).
+    yaml.Constructor = _ConstructeurTolerant
     # Conserver les guillemets : utile pour la réécriture par la GUI, et pour
     # savoir qu'un texte commence après son guillemet (positions exactes).
     yaml.preserve_quotes = True
@@ -262,24 +362,23 @@ def _charger_yaml(texte: str, nom_fichier: str | None) -> Any:
         position = Position(nom_fichier, marque.line + 1 if marque else None)
         probleme = (erreur.problem or "").strip()
         if "duplicate key" in probleme or type(erreur).__name__ == "DuplicateKeyError":
-            message = "clé en double : chaque clé ne peut apparaître qu'une fois à un même niveau."
+            message = _("clé en double : chaque clé ne peut apparaître qu'une fois à un même "
+                        "niveau.")
         else:
             # Le détail fourni par ruamel.yaml est en anglais : on l'affiche
             # entre parenthèses, après une aide en français sur les causes
             # les plus fréquentes.
-            message = (
-                "syntaxe YAML invalide. Causes fréquentes : tabulation au lieu "
-                "d'espaces, indentation incohérente, « : » ou « # » dans un "
-                "texte non entouré de guillemets."
-            )
+            message = _("syntaxe YAML invalide. Causes fréquentes : tabulation au lieu d'espaces, "
+                  "indentation incohérente, « : » ou « # » dans un texte non entouré de "
+                  "guillemets.")
             if probleme:
-                message += f" (détail : {probleme})"
+                message += _(" (détail : {probleme})").format(probleme=probleme)
         raise ErreurSaisie(message, position) from None
     except YAMLError as erreur:
-        raise ErreurSaisie(f"syntaxe YAML invalide ({erreur}).", Position(nom_fichier)) from None
+        raise ErreurSaisie(_("syntaxe YAML invalide ({erreur}).").format(erreur=erreur), Position(nom_fichier)) from None
 
     if racine is None:
-        raise ErreurSaisie("le fichier est vide.", Position(nom_fichier))
+        raise ErreurSaisie(_("le fichier est vide."), Position(nom_fichier))
     return racine
 
 
@@ -377,8 +476,8 @@ class _Lecteur:
         for cle in dictionnaire:
             if cle not in autorisees:
                 self.diagnostics.erreur(
-                    f"clé inconnue « {cle} » dans {contexte} ; clés possibles : "
-                    f"{', '.join(autorisees)}.",
+                    _("clé inconnue « {cle} » dans {contexte} ; clés possibles : {autorisees}.").format(
+                        cle=cle, contexte=contexte, autorisees=', '.join(autorisees)),
                     self._pos_cle(dictionnaire, cle),
                 )
 
@@ -393,8 +492,8 @@ class _Lecteur:
             return None
         if not isinstance(valeur, CommentedSeq):
             self.diagnostics.erreur(
-                f"« {cle} » de {contexte} doit être une liste (chaque élément "
-                "commence par « - »).",
+                _("« {cle} » de {contexte} doit être une liste (chaque élément commence par « - "
+                  "»).").format(cle=cle, contexte=contexte),
                 self._pos_cle(parent, cle),
             )
             return None
@@ -414,8 +513,8 @@ class _Lecteur:
             # en vraies chaînes Python, pour que le modèle n'en dépende pas.
             return str(valeur)
         self.diagnostics.erreur(
-            f"« {cle} » de {contexte} doit être un texte, pas une liste ni un "
-            "groupe de champs.",
+            _("« {cle} » de {contexte} doit être un texte, pas une liste ni un groupe de champs.").format(
+                cle=cle, contexte=contexte),
             self._pos_cle(parent, cle),
         )
         return ""
@@ -437,8 +536,8 @@ class _Lecteur:
                 resultat.append((indice, element))
             else:
                 self.diagnostics.erreur(
-                    f"{contexte(indice + 1)} doit être un groupe de champs "
-                    "(« id: … », « titre: … »…), pas une valeur seule.",
+                    _("{contexte} doit être un groupe de champs (« id: … », « titre: … »…), pas "
+                      "une valeur seule.").format(contexte=contexte(indice + 1)),
                     self._pos_element(liste, indice),
                 )
         return resultat
@@ -450,13 +549,13 @@ class _Lecteur:
         document = Document()
         if not isinstance(racine, CommentedMap):
             self.diagnostics.erreur(
-                "le fichier doit commencer par des sections nommées "
-                "(metadonnees:, historique:, sections:, etapes:).",
+                _("le fichier doit commencer par des sections nommées (metadonnees:, "
+                  "historique:, sections:, etapes:)."),
                 self._pos_noeud(racine),
             )
             return document
 
-        self._verifier_cles(racine, CLES_RACINE, "le document")
+        self._verifier_cles(racine, CLES_RACINE, _("le document"))
         self._lire_pack(racine, document)
         self._lire_options(racine, document)
         document.metadonnees = self._lire_metadonnees(racine)
@@ -465,7 +564,7 @@ class _Lecteur:
         document.introduction = self._lire_blocs(racine, "l'introduction", "introduction")
         self._numero_etape = 0
         self._numero_groupe = 0
-        document.operatoire = self._lire_operatoire(racine, 1, "le document")
+        document.operatoire = self._lire_operatoire(racine, 1, _("le document"))
         return document
 
     def _lire_pack(self, racine: CommentedMap, document: Document) -> None:
@@ -485,8 +584,9 @@ class _Lecteur:
             document.pack = str(valeur).strip()
         else:
             self.diagnostics.erreur(
-                f"nom de pack invalide « {valeur} » : nom du dossier du pack (lettres "
-                "sans accent, chiffres, « - », « _ », « . »), ex. « pack: exemple ».",
+                _("nom de pack invalide « {valeur} » : nom du dossier du pack (lettres sans "
+                  "accent, chiffres, « - », « _ », « . »), ex. « pack: exemple ».").format(
+                    valeur=valeur),
                 document.position_pack)
 
     def _lire_options(self, racine: CommentedMap, document: Document) -> None:
@@ -499,17 +599,18 @@ class _Lecteur:
             return
         noeud = racine["options"]
         if not isinstance(noeud, CommentedMap):
-            self.diagnostics.erreur("« options » doit être un groupe de champs, ex. "
-                                    "« titres_etapes_facultatifs: true ».",
+            self.diagnostics.erreur(_("« options » doit être un groupe de champs, ex. « "
+                                      "titres_etapes_facultatifs: true »."),
                                     self._pos_cle(racine, "options"))
             return
-        self._verifier_cles(noeud, tuple(OPTIONS_DOCUMENT), "les options")
+        self._verifier_cles(noeud, tuple(OPTIONS_DOCUMENT), _("les options"))
         valeur = noeud.get("titres_etapes_facultatifs")
         if valeur is None:
             return
         if not isinstance(valeur, bool):
             self.diagnostics.erreur(
-                f"« titres_etapes_facultatifs » doit valoir true ou false ; lu « {valeur} ».",
+                _("« titres_etapes_facultatifs » doit valoir true ou false ; lu « {valeur} ».").format(
+                    valeur=valeur),
                 self._pos_cle(noeud, "titres_etapes_facultatifs"))
             return
         document.titres_etapes_facultatifs = bool(valeur)
@@ -523,8 +624,8 @@ class _Lecteur:
             return metadonnees
         if not isinstance(noeud, CommentedMap):
             self.diagnostics.erreur(
-                "« metadonnees » doit être un groupe de champs (« reference: … », "
-                "« titre: … »…).",
+                _("« metadonnees » doit être un groupe de champs (« reference: … », « titre: … "
+                  "»…)."),
                 metadonnees.position,
             )
             return metadonnees
@@ -534,8 +635,8 @@ class _Lecteur:
             metadonnees.positions[cle] = position
             if valeur is not None and not isinstance(valeur, _TYPES_SIMPLES):
                 self.diagnostics.erreur(
-                    f"la métadonnée « {cle} » doit être une valeur simple (texte, "
-                    "nombre ou date).",
+                    _("la métadonnée « {cle} » doit être une valeur simple (texte, nombre ou "
+                      "date).").format(cle=cle),
                     position,
                 )
                 continue
@@ -560,22 +661,22 @@ class _Lecteur:
         """Avertit si un indice de révision a été lu comme un nombre."""
         if isinstance(valeur, (int, float)) and not isinstance(valeur, bool):
             self.diagnostics.avertissement(
-                f"l'indice de révision est lu comme le nombre {valeur} : écrivez-le "
-                "entre guillemets (ex. revision: \"02\") pour qu'il soit conservé "
-                "tel quel.",
+                _("l'indice de révision est lu comme le nombre {valeur} : écrivez-le entre "
+                  "guillemets (ex. revision: \"02\") pour qu'il soit conservé tel quel.").format(
+                    valeur=valeur),
                 position,
             )
 
     def _lire_historique(self, racine: CommentedMap) -> list[Revision]:
         """Lit la liste « historique »."""
-        liste = self._liste(racine, "historique", "le document")
+        liste = self._liste(racine, "historique", _("le document"))
         if liste is None:
             return []
 
         revisions = []
         for indice, noeud in self._dictionnaires(
-                liste, lambda n: f"la ligne {n} de l'historique"):
-            contexte = f"la ligne {indice + 1} de l'historique"
+                liste, lambda n: _("la ligne {n} de l'historique").format(n=n)):
+            contexte = _("la ligne {numero} de l'historique").format(numero=indice + 1)
             self._verifier_cles(noeud, CLES_REVISION, contexte)
             if "revision" in noeud:
                 self._avertir_revision_numerique(noeud["revision"], self._pos_cle(noeud, "revision"))
@@ -604,21 +705,21 @@ class _Lecteur:
         if isinstance(valeur, datetime.date):
             return valeur
         self.diagnostics.erreur(
-            f"date illisible « {valeur} » dans {contexte} : utilisez le format "
-            "AAAA-MM-JJ (ex. 2026-10-27).",
+            _("date illisible « {valeur} » dans {contexte} : utilisez le format AAAA-MM-JJ (ex. "
+              "2026-10-27).").format(valeur=valeur, contexte=contexte),
             self._pos_cle(parent, cle),
         )
         return None
 
     def _lire_sections(self, racine: CommentedMap) -> list[Section]:
         """Lit la liste « sections » (matériel, outillage, EPI…)."""
-        liste = self._liste(racine, "sections", "le document")
+        liste = self._liste(racine, "sections", _("le document"))
         if liste is None:
             return []
 
         sections = []
-        for indice, noeud in self._dictionnaires(liste, lambda n: f"la section {n}"):
-            contexte = f"la section {indice + 1}"
+        for indice, noeud in self._dictionnaires(liste, lambda n: _("la section {n}").format(n=n)):
+            contexte = _("la section {numero}").format(numero=indice + 1)
             self._verifier_cles(noeud, CLES_SECTION, contexte)
             sections.append(Section(
                 identifiant=self._texte(noeud, "id", contexte),
@@ -648,20 +749,22 @@ class _Lecteur:
             return []
         sequence: list[Etape | Groupe] = []
         for indice, noeud in self._dictionnaires(
-                liste, lambda n: f"l'élément {n} des étapes de {contexte_parent}"):
+                liste, lambda n: _("l'élément {n} des étapes de {contexte_parent}").format(
+                                     n=n, contexte_parent=contexte_parent)):
             if "groupe" in noeud:
                 sequence.extend(self._lire_groupe(liste, indice, noeud, niveau))
                 continue
             self._numero_etape += 1
-            contexte = f"l'étape {self._numero_etape}"
+            contexte = _("l'étape {numero_etape}").format(numero_etape=self._numero_etape)
             self._verifier_cles(noeud, CLES_ETAPE, contexte)
             sequence.append(Etape(
                 identifiant=self._texte(noeud, "id", contexte),
                 titre=self._texte(noeud, "titre", contexte),
                 blocs=self._lire_blocs(noeud, contexte),
-                figure=self._lire_figure(noeud, contexte),
+                figures=self._lire_figures(noeud, contexte),
                 position=self._pos_element(liste, indice),
                 source=self.source.enregistrer(noeud),
+                disposition_figures=self._lire_disposition(noeud, contexte),
             ))
         return sequence
 
@@ -669,16 +772,18 @@ class _Lecteur:
                      niveau: int) -> list[Etape | Groupe]:
         """Lit un groupe et son contenu : [en-tête, contenu aplati…]."""
         self._numero_groupe += 1
-        contexte = f"le groupe {self._numero_groupe}"
+        contexte = _("le groupe {numero_groupe}").format(numero_groupe=self._numero_groupe)
         self._verifier_cles(noeud, CLES_GROUPE, contexte)
         position = self._pos_element(liste, indice)
         if niveau > NIVEAUX_MAX:
             self.diagnostics.erreur(
-                f"{contexte} est imbriqué trop profondément : au plus {NIVEAUX_MAX} niveaux "
-                "de groupes au-dessus des étapes.", position)
+                _("{contexte} est imbriqué trop profondément : au plus {maximum} niveaux de "
+                  "groupes au-dessus des étapes.").format(
+                    contexte=contexte, maximum=NIVEAUX_MAX), position)
         titre = noeud.get("groupe")
         if titre is not None and not isinstance(titre, str):
-            self.diagnostics.erreur(f"le titre de {contexte} (« groupe: ») doit être un texte.",
+            self.diagnostics.erreur(_("le titre de {contexte} (« groupe: ») doit être un texte.").format(
+                                        contexte=contexte),
                                     self._pos_cle(noeud, "groupe"))
             titre = str(titre)
         groupe = Groupe(
@@ -704,8 +809,10 @@ class _Lecteur:
 
         blocs = []
         for indice, noeud in self._dictionnaires(
-                liste, lambda n: f"le bloc {n} de {contexte_parent}"):
-            contexte = f"le bloc {indice + 1} de {contexte_parent}"
+                liste, lambda n: _("le bloc {n} de {contexte_parent}").format(
+                                     n=n, contexte_parent=contexte_parent)):
+            contexte = _("le bloc {numero} de {contexte_parent}").format(
+                           numero=indice + 1, contexte_parent=contexte_parent)
             self._verifier_cles(noeud, CLES_BLOC, contexte)
 
             # Les retours à la ligne et espaces de fin sont retirés : un bloc
@@ -716,15 +823,187 @@ class _Lecteur:
                                 if "texte" in noeud else None)
             self.diagnostics.etendre(resultat.diagnostics)
 
-            blocs.append(Bloc(
+            bloc = Bloc(
                 type_bloc=self._texte(noeud, "type", contexte),
                 contenu=resultat.contenu,
                 texte_source=texte,
                 position=self._pos_element(liste, indice),
                 source=self.source.enregistrer(noeud),
                 liste=self._lire_liste(noeud, contexte),
-            ))
+                genere=self._lire_genere(noeud, contexte),
+            )
+            self._lire_schema(noeud, bloc, contexte)
+            blocs.append(bloc)
         return blocs
+
+    # --- schéma bloc (D68) ----------------------------------------------------
+
+    def _lire_schema(self, noeud: CommentedMap, bloc: Bloc, contexte: str) -> None:
+        """Clé « schema: » d'un bloc (D68) : remplit ``bloc.schema``.
+
+        Règles de forme :
+        - un bloc qui porte « schema: » est un schéma : son type est
+          ``TYPE_BLOC_SCHEMA`` (« type: » absent ou égal à « schema ») ;
+          un autre type est une erreur (le type est alors forcé) ;
+        - « type: schema » sans « schema: » donne un schéma vide (signalé
+          par le validateur) ;
+        - un schéma n'a ni texte, ni liste, ni « genere » : erreur, ces clés
+          sont ignorées (et conservées dans le fichier) ;
+        - un élément ou une liaison mal formés sont signalés et **non lus** ;
+          ils restent dans le fichier (l'écrivain ne retire que les nœuds
+          qu'il connaît), comme les annotations (D60).
+        """
+        if "schema" not in noeud and bloc.type_bloc.strip() != TYPE_BLOC_SCHEMA:
+            return
+        if bloc.type_bloc.strip() not in ("", TYPE_BLOC_SCHEMA):
+            self.diagnostics.erreur(
+                _("{contexte} porte un schéma (« schema: ») : son type doit être « "
+                  "{type_attendu} » ; lu « {type_bloc} ».").format(
+                    contexte=contexte, type_attendu=TYPE_BLOC_SCHEMA, type_bloc=bloc.type_bloc),
+                self._pos_cle(noeud, "type"))
+        bloc.type_bloc = TYPE_BLOC_SCHEMA
+        for cle in ("texte", "liste", "genere"):
+            if cle in noeud:
+                self.diagnostics.erreur(
+                    _("{contexte} est un schéma bloc : la clé « {cle} » n'a pas de sens ici "
+                      "(ignorée).").format(contexte=contexte, cle=cle), self._pos_cle(noeud, cle))
+        bloc.contenu, bloc.texte_source, bloc.liste, bloc.genere = [], "", None, None
+        schema = Schema()
+        bloc.schema = schema
+        valeur = noeud.get("schema")
+        if valeur is None:
+            return
+        if not isinstance(valeur, CommentedMap):
+            self.diagnostics.erreur(
+                _("« schema » {complement} doit être un groupe de champs (« elements: », « "
+                  "liaisons: »…).").format(complement=_complement(contexte)), self._pos_cle(noeud, "schema"))
+            return
+        ici = _("le schéma {complement}").format(complement=_complement(contexte))
+        self._verifier_cles(valeur, CLES_SCHEMA, ici)
+        schema.titre = self._texte(valeur, "titre", ici).strip()
+        elements = self._liste(valeur, "elements", ici)
+        if elements is not None:
+            for rang, element in self._dictionnaires(
+                    elements, lambda n: _("l'élément {n} du schéma {complement}").format(
+                                            n=n, complement=_complement(contexte))):
+                lu = self._element_schema(element,
+                                          _("l'élément {numero} du schéma {complement}").format(
+                                              numero=rang + 1, complement=_complement(contexte)),
+                                          self._pos_element(elements, rang))
+                if lu is not None:
+                    schema.elements.append(lu)
+        liaisons = self._liste(valeur, "liaisons", ici)
+        if liaisons is not None:
+            for rang, liaison in self._dictionnaires(
+                    liaisons, lambda n: _("la liaison {n} du schéma {complement}").format(
+                                            n=n, complement=_complement(contexte))):
+                lue = self._liaison_schema(liaison, _("la liaison {numero} du schéma {complement}").format(
+                                                        numero=rang + 1, complement=_complement(contexte)), self._pos_element(liaisons, rang))
+                if lue is not None:
+                    schema.liaisons.append(lue)
+
+    def _couple(self, noeud: CommentedMap, cle: str) -> tuple[float, float] | None:
+        """« [a, b] » : deux nombres (pas des booléens) ; ``None`` sinon."""
+        valeur = noeud.get(cle)
+        if (isinstance(valeur, CommentedSeq) and len(valeur) == 2
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in valeur)):
+            return float(valeur[0]), float(valeur[1])
+        return None
+
+    def _couleur_schema(self, noeud: CommentedMap, cle: str, contexte: str,
+                        defaut: str) -> str | None:
+        """Couleur « #RRGGBB » d'un élément ou d'une liaison ; ``defaut`` si
+        absente, ``None`` (avec erreur) si mal écrite."""
+        couleur = self._texte(noeud, cle, contexte).strip()
+        if cle not in noeud:
+            return defaut
+        if couleur and not MOTIF_COULEUR.fullmatch(couleur):
+            self.diagnostics.erreur(
+                _("{contexte} : couleur « {couleur} » invalide ; forme attendue « #RRGGBB » (ex. "
+                  "« #0E7C86 »).").format(contexte=contexte, couleur=couleur), self._pos_cle(noeud, cle))
+            return None
+        return couleur
+
+    def _element_schema(self, noeud: CommentedMap, contexte: str,
+                        position: Position) -> ElementSchema | None:
+        """Un élément de schéma ; ``None`` (avec erreur) s'il est mal formé.
+
+        Fond absent = sans fond (le fichier écrit toujours le fond d'un
+        élément qui en a un) ; couleur absente = anthracite par défaut.
+        """
+        self._verifier_cles(noeud, CLES_ELEMENT_SCHEMA, contexte)
+        identifiant = self._texte(noeud, "id", contexte).strip()
+        if not MOTIF_IDENTIFIANT_SCHEMA.fullmatch(identifiant):
+            self.diagnostics.erreur(
+                _("{contexte} : identifiant « {identifiant} » invalide ou absent (« id: » : "
+                  "minuscules sans accent, chiffres et tirets, commençant par une lettre).").format(
+                    contexte=contexte, identifiant=identifiant),
+                self._pos_cle(noeud, "id") if "id" in noeud else position)
+            return None
+        forme = self._texte(noeud, "forme", contexte).strip()
+        if forme not in FORMES_SCHEMA:
+            self.diagnostics.erreur(
+                _("{contexte} : forme « {forme} » inconnue ; formes possibles : {possibles}.").format(
+                    contexte=contexte, forme=forme, possibles=', '.join(FORMES_SCHEMA)),
+                self._pos_cle(noeud, "forme") if "forme" in noeud else position)
+            return None
+        coin = self._couple(noeud, "position")
+        if coin is None:
+            self.diagnostics.erreur(
+                _("{contexte} : « position » doit être [x, y], deux nombres (millimètres, coin "
+                  "haut gauche).").format(contexte=contexte), self._pos_cle(noeud, "position")
+                if "position" in noeud else position)
+            return None
+        taille = self._couple(noeud, "taille")
+        if taille is None or not all(0 < v <= TAILLE_MAX_SCHEMA for v in taille):
+            self.diagnostics.erreur(
+                _("{contexte} : « taille » doit être [largeur, hauteur], deux nombres positifs "
+                  "(millimètres, {maximum:g} au plus).").format(
+                    contexte=contexte, maximum=TAILLE_MAX_SCHEMA),
+                self._pos_cle(noeud, "taille") if "taille" in noeud else position)
+            return None
+        couleur = self._couleur_schema(noeud, "couleur", contexte, COULEUR_SCHEMA)
+        fond = self._couleur_schema(noeud, "fond", contexte, "")
+        if couleur is None or fond is None:
+            return None
+        return ElementSchema(
+            identifiant=identifiant, forme=forme, x=coin[0], y=coin[1],
+            largeur=taille[0], hauteur=taille[1],
+            texte=self._texte(noeud, "texte", contexte).rstrip(),
+            couleur=couleur or COULEUR_SCHEMA, fond=fond,
+            position=position, source=self.source.enregistrer(noeud))
+
+    def _liaison_schema(self, noeud: CommentedMap, contexte: str,
+                        position: Position) -> LiaisonSchema | None:
+        """Une liaison de schéma ; ``None`` (avec erreur) si elle est mal formée.
+        L'existence des éléments reliés est contrôlée par le validateur."""
+        self._verifier_cles(noeud, CLES_LIAISON_SCHEMA, contexte)
+        de = self._texte(noeud, "de", contexte).strip()
+        vers = self._texte(noeud, "vers", contexte).strip()
+        if not de or not vers:
+            self.diagnostics.erreur(
+                _("{contexte} : « de » et « vers » (identifiants des éléments reliés) sont "
+                  "obligatoires.").format(contexte=contexte), position)
+            return None
+        couleur = self._couleur_schema(noeud, "couleur", contexte, COULEUR_SCHEMA)
+        if couleur is None:
+            return None
+        return LiaisonSchema(de=de, vers=vers, couleur=couleur or COULEUR_SCHEMA,
+                             position=position, source=self.source.enregistrer(noeud))
+
+    def _lire_genere(self, noeud: CommentedMap, contexte: str) -> str | None:
+        """Clé « genere: » d'un bloc (D67) : ``None`` ou une valeur de
+        ``BLOCS_GENERES``. Valeur inconnue : erreur, bloc lu comme ordinaire,
+        clé conservée à l'enregistrement."""
+        if "genere" not in noeud:
+            return None
+        valeur = noeud["genere"]
+        if isinstance(valeur, str) and valeur.strip() in BLOCS_GENERES:
+            return valeur.strip()
+        self.diagnostics.erreur(
+            _("{contexte} : « genere » doit valoir {possibles} ; lu « {valeur} ».").format(
+                contexte=contexte, possibles=_(" ou ").join(BLOCS_GENERES), valeur=valeur), self._pos_cle(noeud, "genere"))
+        return None
 
     def _lire_liste(self, noeud: CommentedMap, contexte: str) -> str | None:
         """Clé « liste: » d'un bloc (D36) : ``None``, ``"puces"`` ou ``"numeros"``.
@@ -738,28 +1017,206 @@ class _Lecteur:
         if isinstance(valeur, str) and valeur.strip() in TYPES_LISTE:
             return valeur.strip()
         self.diagnostics.erreur(
-            f"{contexte} : « liste » doit valoir {' ou '.join(TYPES_LISTE)} "
-            f"(ou être absente pour un texte normal) ; lu « {valeur} ».",
+            _("{contexte} : « liste » doit valoir {possibles} (ou être absente pour un texte "
+              "normal) ; lu « {valeur} ».").format(
+                contexte=contexte, possibles=_(" ou ").join(TYPES_LISTE), valeur=valeur),
             self._pos_cle(noeud, "liste"))
         return None
 
-    def _lire_figure(self, parent: CommentedMap, contexte: str) -> Figure | None:
-        """Lit la figure facultative d'une étape."""
+    def _lire_disposition(self, noeud: CommentedMap, contexte: str) -> str | None:
+        """Clé « disposition_figures: » d'une étape (D58) : ``None`` ou une valeur
+        de ``DISPOSITIONS_FIGURES``.
+
+        Absente : ``None`` (disposition du pack). Valeur inconnue : erreur ;
+        l'étape suit alors le pack et la clé est conservée telle quelle à
+        l'enregistrement (règle générale de l'écrivain).
+        """
+        if "disposition_figures" not in noeud:
+            return None
+        valeur = noeud["disposition_figures"]
+        if isinstance(valeur, str) and valeur.strip() in DISPOSITIONS_FIGURES:
+            return valeur.strip()
+        self.diagnostics.erreur(
+            _("{contexte} : « disposition_figures » doit valoir {possibles} (ou être "
+              "absente : disposition du pack) ; lu « {valeur} ».").format(
+                contexte=contexte, possibles=_(" ou ").join(DISPOSITIONS_FIGURES), valeur=valeur),
+            self._pos_cle(noeud, "disposition_figures"))
+        return None
+
+    def _lire_figures(self, parent: CommentedMap, contexte: str) -> list[Figure]:
+        """Lit les figures d'une étape : liste « figures: » et/ou ancienne « figure: ».
+
+        Les deux clés dans la même étape : erreur (le fichier a été retouché à
+        la main), mais **aucune figure n'est perdue** : celle de « figure: »
+        vient en premier, puis la liste.
+        """
+        figures: list[Figure] = []
+        if "figure" in parent:
+            unique = self._lire_figure_unique(parent, contexte)
+            if unique is not None:
+                figures.append(unique)
+            if "figures" in parent:
+                self.diagnostics.erreur(
+                    _("{contexte} a à la fois « figure: » et « figures: » : gardez seulement la "
+                      "liste « figures: » (une figure par élément « - »).").format(
+                        contexte=contexte),
+                    self._pos_cle(parent, "figure"))
+        liste = self._liste(parent, "figures", contexte)
+        if liste is None:
+            return figures
+        for indice, noeud in self._dictionnaires(
+                liste, lambda n: _("la figure {n} de {contexte}").format(n=n, contexte=contexte)):
+            contexte_figure = _("la figure {numero} de {contexte}").format(
+                                  numero=indice + 1, contexte=contexte)
+            figures.append(self._figure(noeud, contexte_figure, self._pos_element(liste, indice)))
+        return figures
+
+    def _lire_figure_unique(self, parent: CommentedMap, contexte: str) -> Figure | None:
+        """Ancienne forme « figure: » (avant D58) : une seule figure."""
         noeud = parent.get("figure")
         if noeud is None:
             return None
         position = self._pos_cle(parent, "figure")
         if not isinstance(noeud, CommentedMap):
             self.diagnostics.erreur(
-                f"la figure de {contexte} doit avoir deux champs, « fichier: » "
-                "et « titre: », écrits en retrait sous « figure: ».",
+                _("la figure de {contexte} doit avoir deux champs, « fichier: » et « titre: », "
+                  "écrits en retrait sous « figure: ».").format(contexte=contexte),
                 position,
             )
             return None
-        contexte_figure = f"la figure de {contexte}"
+        return self._figure(noeud, _("la figure de {contexte}").format(contexte=contexte), position)
+
+    def _figure(self, noeud: CommentedMap, contexte_figure: str, position: Position) -> Figure:
+        """Champs d'une figure ; son nœud est numéroté (réécriture fidèle, D26)."""
         self._verifier_cles(noeud, CLES_FIGURE, contexte_figure)
         return Figure(
             fichier=self._texte(noeud, "fichier", contexte_figure),
             titre=self._texte(noeud, "titre", contexte_figure),
             position=position,
+            source=self.source.enregistrer(noeud),
+            rotation=self._lire_rotation(noeud, contexte_figure),
+            recadrage=self._lire_recadrage(noeud, contexte_figure),
+            annotations=self._lire_annotations(noeud, contexte_figure),
         )
+
+    def _lire_annotations(self, noeud: CommentedMap, contexte: str) -> list[Annotation]:
+        """Liste « annotations: » d'une figure (D60).
+
+        Une annotation mal formée (forme inconnue, points incorrects…) est
+        signalée et **non lue** : elle reste dans le fichier tel quel, pour
+        être corrigée (l'écrivain ne retire que les nœuds qu'il connaît).
+        """
+        liste = self._liste(noeud, "annotations", contexte)
+        if liste is None:
+            return []
+        annotations = []
+        for indice, element in self._dictionnaires(
+                liste, lambda n: _("l'annotation {n} de {contexte}").format(n=n, contexte=contexte)):
+            lue = self._annotation(element, _("l'annotation {numero} de {contexte}").format(
+                                                numero=indice + 1, contexte=contexte),
+                                   self._pos_element(liste, indice))
+            if lue is not None:
+                annotations.append(lue)
+        return annotations
+
+    def _annotation(self, noeud: CommentedMap, contexte: str,
+                    position: Position) -> Annotation | None:
+        """Une annotation ; ``None`` (avec erreur) si elle est mal formée."""
+        self._verifier_cles(noeud, CLES_ANNOTATION, contexte)
+        forme = self._texte(noeud, "forme", contexte).strip()
+        if forme not in POINTS_PAR_FORME:
+            self.diagnostics.erreur(
+                _("{contexte} : forme « {forme} » inconnue ; formes possibles : "
+                  "{possibles}.").format(
+                    contexte=contexte, forme=forme, possibles=', '.join(POINTS_PAR_FORME)), self._pos_cle(noeud, "forme"))
+            return None
+        attendus = POINTS_PAR_FORME[forme]
+        brut = noeud.get("points")
+        points = []
+        if isinstance(brut, CommentedSeq):
+            for point in brut:
+                if (isinstance(point, CommentedSeq) and len(point) == 2
+                        and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                for v in point)):
+                    points.append((float(point[0]), float(point[1])))
+        if len(points) != attendus or (isinstance(brut, CommentedSeq) and len(brut) != attendus):
+            self.diagnostics.erreur(
+                ngettext("{contexte} : « points » doit contenir {n} point [x, y] (fractions "
+                         "de l'image) pour la forme « {forme} ».",
+                         "{contexte} : « points » doit contenir {n} points [x, y] (fractions "
+                         "de l'image) pour la forme « {forme} ».", attendus).format(
+                    contexte=contexte, n=attendus, forme=forme),
+                self._pos_cle(noeud, "points"))
+            return None
+        couleur = self._texte(noeud, "couleur", contexte).strip() or COULEUR_PAR_DEFAUT
+        if not MOTIF_COULEUR.fullmatch(couleur):
+            self.diagnostics.erreur(
+                _("{contexte} : couleur « {couleur} » invalide ; forme attendue « #RRGGBB » (ex. "
+                  "« #0E7C86 »).").format(contexte=contexte, couleur=couleur), self._pos_cle(noeud, "couleur"))
+            return None
+        # Couleur gardée telle qu'écrite (majuscules ou minuscules) : pas de
+        # réécriture du fichier pour une simple différence de casse.
+        annotation = Annotation(forme=forme, points=points, couleur=couleur,
+                                position=position, source=self.source.enregistrer(noeud))
+        for cle in ("epaisseur", "taille"):
+            if cle in noeud:
+                valeur = noeud[cle]
+                if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) \
+                        or not 0 < valeur <= 0.5:
+                    self.diagnostics.erreur(
+                        _("{contexte} : « {cle} » doit être un nombre entre 0 et 0,5 (fraction "
+                          "de la diagonale de l'image) ; lu « {valeur} ».").format(
+                            contexte=contexte, cle=cle, valeur=valeur),
+                        self._pos_cle(noeud, cle))
+                    return None
+                setattr(annotation, cle, float(valeur))
+        fond = self._texte(noeud, "fond", contexte).strip()
+        if fond and not MOTIF_COULEUR.fullmatch(fond):
+            self.diagnostics.erreur(
+                _("{contexte} : couleur de fond « {fond} » invalide ; forme attendue « #RRGGBB » "
+                  "(ex. « #FFFFFF »).").format(contexte=contexte, fond=fond), self._pos_cle(noeud, "fond"))
+            return None
+        annotation.fond = fond
+        annotation.texte = self._texte(noeud, "texte", contexte)
+        if forme == "texte" and not annotation.texte.strip():
+            self.diagnostics.erreur(_("{contexte} : texte vide.").format(contexte=contexte), position)
+            return None
+        return annotation
+
+    def _lire_rotation(self, noeud: CommentedMap, contexte: str) -> int:
+        """Clé « rotation: » d'une figure (D59) : 0, 90, 180 ou 270 (sens horaire).
+
+        Valeur refusée : erreur, image non tournée ; la valeur écrite est
+        conservée à l'enregistrement (règle générale de l'écrivain).
+        """
+        if "rotation" not in noeud:
+            return 0
+        valeur = noeud["rotation"]
+        if isinstance(valeur, int) and not isinstance(valeur, bool) and valeur in ROTATIONS_FIGURE:
+            return valeur
+        self.diagnostics.erreur(
+            _("{contexte} : « rotation » doit valoir 0, 90, 180 ou 270 (degrés, sens des "
+              "aiguilles d'une montre) ; lu « {valeur} ».").format(
+                contexte=contexte, valeur=valeur), self._pos_cle(noeud, "rotation"))
+        return 0
+
+    def _lire_recadrage(self, noeud: CommentedMap,
+                        contexte: str) -> tuple[float, float, float, float] | None:
+        """Clé « recadrage: [gauche, haut, droite, bas] » d'une figure (D59).
+
+        Quatre nombres de 0 à 1 (fractions de l'image tournée), gauche < droite
+        et haut < bas. Sinon : erreur, image entière ; valeur conservée.
+        """
+        if "recadrage" not in noeud:
+            return None
+        valeur = noeud["recadrage"]
+        if (isinstance(valeur, CommentedSeq) and len(valeur) == 4
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in valeur)):
+            gauche, haut, droite, bas = (float(v) for v in valeur)
+            if 0 <= gauche < droite <= 1 and 0 <= haut < bas <= 1:
+                return gauche, haut, droite, bas
+        self.diagnostics.erreur(
+            _("{contexte} : « recadrage » doit être [gauche, haut, droite, bas], quatre nombres "
+              "de 0 à 1 (fractions de l'image) avec gauche < droite et haut < bas ; lu « "
+              "{valeur} ».").format(contexte=contexte, valeur=valeur), self._pos_cle(noeud, "recadrage"))
+        return None

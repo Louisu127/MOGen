@@ -50,6 +50,7 @@ from __future__ import annotations
 from ..erreurs import Cible
 from ..modele import Document
 from ..structure import Structure
+from ..traduction import _
 
 #: Clé d'un élément du document (voir l'en-tête du module).
 Cle = tuple
@@ -107,27 +108,30 @@ def description_cible(document: Document, cible: Localisation,
     cle = cible.cle
     numerotation = structure.numerotation if structure is not None else "continue"
     if cle == ("metadonnees",):
-        texte = "Métadonnées"
+        texte = _("Métadonnées")
     elif cle == ("historique",):
-        texte = "Historique"
+        texte = _("Historique")
     elif cle == ("introduction",):
-        texte = "Introduction"
+        texte = _("Introduction")
     elif cle[0] == "etape":
         etape = element_de_cle(document, cle)
         numero = document.numero_affiche(etape, numerotation) if etape else cle[1] + 1
-        texte = f"Étape {numero}"
+        # Nom de l'élément selon le type de document (D62) : « Tâche 2 »…
+        nom = structure.nom_element if structure is not None else _("Étape")
+        texte = f"{nom} {numero}"
     elif cle[0] == "groupe":
         groupe = element_de_cle(document, cle)
         if groupe is None:
-            texte = f"Groupe {cle[1] + 1}"
+            texte = _("Groupe {numero}").format(numero=cle[1] + 1)
         else:
-            nom = structure.nom_niveau(groupe.niveau) if structure is not None else "Groupe"
+            nom = structure.nom_niveau(groupe.niveau) if structure is not None else _("Groupe")
             texte = f"{nom} {document.numero_affiche(groupe, numerotation)}"
     else:
         section = element_de_cle(document, cle)
-        texte = f"Section {section.identifiant if section and section.identifiant else cle[1] + 1}"
+        identifiant = section.identifiant if section and section.identifiant else cle[1] + 1
+        texte = _("Section {identifiant}").format(identifiant=identifiant)
     if cible.bloc is not None:
-        texte += f" › bloc {cible.bloc + 1}"
+        texte += _(" › bloc {numero}").format(numero=cible.bloc + 1)
     return texte
 
 
@@ -190,6 +194,6 @@ def _reperes(document: Document) -> list[tuple[int, Localisation]]:
         ajouter(etape.position, Localisation(cle))
         for j, bloc in enumerate(etape.blocs):
             ajouter(bloc.position, Localisation(cle, j))
-        if etape.figure is not None:
-            ajouter(etape.figure.position, Localisation(cle))
+        for figure in etape.figures:  # D58 : une étape peut en avoir plusieurs
+            ajouter(figure.position, Localisation(cle))
     return reperes
