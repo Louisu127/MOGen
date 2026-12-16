@@ -1,0 +1,36 @@
+# Exemple volontairement fautif (forme et règles métier). Absents exprès : type, auteur, date.
+# Vérification : mogen.bat verifier exemples\PRO-099_avec-erreurs.mogen
+
+metadonnees:
+  reference: PRO-099
+  titre: Exemple avec erreurs
+  revision: 02                  # avertissement : lu comme le nombre 2
+
+historique:
+  - revision: "01"
+    date: 27/10/2026            # erreur : format de date
+    auteur: L. Exemple
+    objet: Création
+
+sections:
+  - id: materiel
+    blocs:
+      - type: explication
+        texte: Clé de 13, voir [[etap:serrage]].      # erreur : référence mal formée
+
+etapes:
+  - id: serrage
+    titr: Serrer les vis                              # erreur : clé inconnue
+    blocs:
+      - type: explication
+        texte: Serrer à 25 N·m, surface 120 mm^2.     # erreur : exposant non fermé
+    figure: images/vis.jpg                            # erreur : forme de la figure
+
+  - id: serrage                                       # erreur : identifiant en double
+    titre: Contrôler le serrage
+    blocs:
+      - type: avertissement                           # erreur : type de bloc inconnu
+        texte: Recommencer à [[etape:demontage]].     # erreur : étape inexistante
+    figure:
+      fichier: images/controle.jpg                    # erreur : image introuvable
+      # erreur : figure sans titre

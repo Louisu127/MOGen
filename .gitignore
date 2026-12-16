@@ -1,0 +1,28 @@
+# Python portable : volumineux, propre au poste, ne se versionne pas.
+python/
+
+# Fichiers compiles generes automatiquement par Python.
+__pycache__/
+*.pyc
+
+# Derniers fichiers ouverts : propres au poste (page d'accueil de l'editeur).
+mogen_recents.json
+mogen_recents.json.tmp
+
+# Dossiers de travail des documents ouverts (D45) : propres au poste.
+travail/
+
+# ONLYOFFICE Document Builder (D54) : programme tiers volumineux, extrait sur
+# le poste depuis son archive zip ; ne se versionne pas.
+outils/Doc builder/
+
+# Confidentialité : les packs de l'entreprise (modèle Word, structure) restent
+# sur le poste. Seul le pack « exemple » est versionné.
+packs/*
+!packs/exemple/
+
+# Documents Word et PDF : générés, ou modèles propres à un poste ; jamais
+# versionnés (le modele.docx du pack exemple se recrée avec
+# outils/creer_pack_exemple.py).
+*.docx
+*.pdf

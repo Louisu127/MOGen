@@ -1,0 +1,48 @@
+# mogen.toml - Reglages de MOGen sur ce poste.
+#
+# Chemins relatifs : par rapport au dossier de ce fichier (dossier principal
+# de MOGen). Un chemin absolu est aussi accepte. Chemins Windows entre
+# apostrophes : les \ s'ecrivent alors tels quels.
+#
+# Ce fichier peut aussi etre modifie depuis l'editeur : Fichier > Preferences
+# (Ctrl+,). MOGen ne change alors que les lignes des reglages modifies ; les
+# commentaires restent en place.
+
+[packs]
+# Dossier contenant les packs (un sous-dossier par pack).
+dossier = "packs"
+# Pack utilise pour verifier et generer les documents.
+defaut = "exemple"
+
+[bibliotheque]
+# Dossier ou sont ranges les documents .mogen (sous-dossiers libres). MOGen
+# y tient l'index bibliotheque_mogen.json (liste des documents).
+# Retirer le # devant la ligne suivante et indiquer le dossier :
+# dossier = 'D:\ModesOperatoires'
+
+[conversion_pdf]
+# Moteur de conversion du Word en PDF : "word" (Microsoft Word, pilote par
+# PowerShell ; defaut), "libreoffice" (LibreOffice portable) ou "docbuilder"
+# (ONLYOFFICE Document Builder, a l'essai : la version gratuite ajoute un
+# filigrane aux documents produits).
+# moteur = "word"
+# Commande PowerShell (moteur word) ; par defaut celle de Windows.
+# powershell = "powershell.exe"
+# Chemin de soffice.exe (moteur libreoffice) :
+# libreoffice = 'D:\PortableApps\LibreOfficePortable\App\libreoffice\program\soffice.exe'
+# Chemin de docbuilder.exe (moteur docbuilder) :
+# docbuilder = 'outils\Doc builder\docbuilder.exe'
+# Duree maximale d'une conversion, en secondes :
+# delai = 300
+
+[diffusion]
+# Dossier ou sont rangees les revisions diffusees (copie figee du .mogen,
+# Word et PDF officiels, un sous-dossier par reference). Sans ce reglage,
+# la diffusion est impossible. A placer HORS du dossier de la bibliotheque.
+# dossier = 'D:\Diffusion'
+
+[interface]
+# Theme de l'editeur : "systeme" (comme Windows ; defaut), "clair" ou "sombre".
+# theme = "systeme"
+# Taille du texte de l'editeur, en points (7 a 20) ; 0 = taille de Windows.
+# taille_texte = 0

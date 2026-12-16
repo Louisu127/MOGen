@@ -1,0 +1,24 @@
+# requirements.txt - Dependances Python de MOGen.
+#
+# Installees dans le Python portable (dossier python\) par
+# installer_dependances.bat. Pas de droits administrateur necessaires.
+#
+# Regle du projet : on n'ajoute une bibliotheque que lorsque le module qui en
+# a besoin est ecrit. Prevue ensuite (voir ARCHITECTURE.md, section 9) :
+# pywin32 (conversion PDF par Word).
+
+# Lecture / reecriture du fichier source YAML avec numeros de ligne et
+# conservation des commentaires (decision D13). Utilise par lecteur.py.
+ruamel.yaml>=0.18
+
+# Interface graphique (mogen\gui). Version "Essentials" : fenetres, texte
+# mis en forme, images ; sans les modules annexes (web, 3D...) du paquet
+# PySide6 complet, beaucoup plus volumineux. 6.8 minimum : prise en charge
+# de Python 3.13.
+PySide6-Essentials>=6.8
+
+# Document Word (rendu_docx.py) : construction du corps (python-docx) et
+# remplissage des champs du modele Word {{ ... }} (docxtpl, avec Jinja2).
+# Bibliotheques sans installeur systeme ; lxml fournit ses paquets Windows.
+python-docx>=1.1
+docxtpl>=0.18
